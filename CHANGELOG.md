@@ -1,3 +1,10 @@
+# [0.4.0](https://github.com/cubicecho/mcp-discovery/compare/v0.3.0...v0.4.0) (2026-11-28)
+
+
+### Features
+
+* build on @cubicecho/discovery-core ([bb814a0](https://github.com/cubicecho/mcp-discovery/commit/bb814a0468cab250e779a16334e5ae0e7159ec0e))
+
 # [0.3.0](https://github.com/cubicecho/mcp-discovery/compare/v0.2.0...v0.3.0) (2026-11-06)
 
 
