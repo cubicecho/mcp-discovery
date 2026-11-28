@@ -5,10 +5,10 @@
  * typed; signatures, trust manifests and extensions pass through untouched.
  */
 
+import { parseDocument } from '@cubicecho/discovery-core';
 import { z } from 'zod';
 import { parseServerCard, type ServerCard } from '../card/server-card.ts';
 import { SERVER_CARD_MEDIA_TYPE } from '../core/consts.ts';
-import { parseDocument } from '../core/parse.ts';
 
 /** The `specVersion` this package writes. */
 export const AI_CATALOG_SPEC_VERSION = '1.0';

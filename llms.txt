@@ -4,16 +4,12 @@
 
 A server describes itself with an MCP Server Card (SEP-2127) and a host lists its cards in an AI Catalog at `/.well-known/ai-catalog.json`. This package builds and validates both, serves them with the CORS and caching headers the spec asks for, and on the client side fetches a host's catalog and every card in it, bounded in time and size. LAN advertising and browsing over mDNS is the separate `@cubicecho/mcp-discovery/mdns` export.
 
+Serving, fetching and the errors come from `@cubicecho/discovery-core`, which graphql-mdns-discovery also builds on; they are re-exported here, so an app that uses both packages sees the same classes.
+
 Requires Node >=22, with `zod` >=4.1 as a peer dependency. ESM only.
 Full prose, worked examples and the reasoning behind each seam are in README.md; this file is the index.
 
 ## Exports
-
-### host-slug
-
-Turning a machine's hostname into the part of a Server Card's name, or a `urn:air` publisher, that tells two hosts apart.
-
-- `hostSlug` — A hostname's first label as a slug: lowercase letters, digits and dashes, as a card name's namespace allows.
 
 ### server-card
 
@@ -78,7 +74,6 @@ Domain-level discovery: read a host's AI Catalog, then every Server Card it list
 
 Fetching a discovery document from a host nobody has vetted: bounded in time and size, and validated.
 
-- `FetchOptions` (type) — What every fetch in this package accepts besides its settings.
 - `fetchAiCatalog` — Fetches and validates an AI Catalog.
 - `fetchServerCard` — Fetches and validates a Server Card.
 
@@ -87,19 +82,6 @@ Fetching a discovery document from a host nobody has vetted: bounded in time and
 - `AI_CATALOG_MEDIA_TYPE` — Media type of an AI Catalog.
 - `AI_CATALOG_WELL_KNOWN_PATH` — Where a host serves its AI Catalog for domain-level discovery (RFC 8615).
 - `SERVER_CARD_MEDIA_TYPE` — Media type of an MCP Server Card.
-
-### defaults
-
-- `FETCH_DEFAULTS` — The fetching defaults.
-- `FetchSettings` (type) — How discovery documents are fetched.
-- `SERVE_DEFAULTS` — The serving defaults; the max age is the one the Server Card spec recommends.
-- `ServeSettings` (type) — How discovery documents are served.
-
-### errors
-
-- `DiscoveryError` — Any failure to read a discovery document; `discover()` reports these per entry.
-- `DocumentFetchError` — A document could not be fetched: network failure, timeout, an error status or an oversized body.
-- `InvalidDocumentError` — A document arrived but is not valid JSON, or does not match its schema.
 
 ### discovery-middleware
 
@@ -111,27 +93,31 @@ Everything a server needs to be discoverable over HTTP: its AI Catalog and a Ser
 - `discoveryMiddleware` — Middleware that serves `/.well-known/ai-catalog.json` and each endpoint's `<path>/server-card`.
 - `EndpointSource` (type) — Lists the endpoints to advertise, asked per request so it can follow config changes.
 
-### document-response
-
-The HTTP response for a discovery document, worked out without any server framework.
-
-- `DocumentRequest` (type) — The parts of a request that decide the response.
-- `DocumentResponse` (type) — A response ready to write to any server.
-- `documentResponse` — Works out the response to a request for a discovery document.
-
 ### node-handler
 
 Request handlers for Node's `http` server, which Express 5 and most other Node frameworks also accept.
 
 - `aiCatalogHandler` — A handler that serves an AI Catalog, for `/.well-known/ai-catalog.json`.
-- `DocumentHandler` (type) — A Node request handler; it rejects when the document source throws.
-- `DocumentSource` (type) — Where a handler gets the document it serves, asked once per request so it can follow config changes.
-- `documentHandler` — A handler that serves one kind of discovery document.
 - `serverCardHandler` — A handler that serves a Server Card, for `<streamable-http-url>/server-card`.
-- `writeDocument` — Writes a discovery document as the response to a request.
 
-### request-origin
+### from @cubicecho/discovery-core
 
-Working out the origin a request reached this server at, so a document can name URLs the client can use.
+Re-exported unchanged; documented in that package's llms.txt.
 
-- `requestOrigin` — The `scheme://host[:port]` a request was addressed to, from its `Host` header.
+- `DiscoveryError`
+- `DocumentFetchError`
+- `DocumentHandler` (type)
+- `DocumentRequest` (type)
+- `DocumentResponse` (type)
+- `DocumentSource` (type)
+- `documentHandler`
+- `documentResponse`
+- `FETCH_DEFAULTS`
+- `FetchOptions` (type)
+- `FetchSettings` (type)
+- `hostSlug`
+- `InvalidDocumentError`
+- `requestOrigin`
+- `SERVE_DEFAULTS`
+- `ServeSettings` (type)
+- `writeDocument`

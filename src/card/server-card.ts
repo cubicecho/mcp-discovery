@@ -5,8 +5,8 @@
  * the server and says where and how to connect; it never lists tools, resources or prompts.
  */
 
+import { parseDocument } from '@cubicecho/discovery-core';
 import { z } from 'zod';
-import { parseDocument } from '../core/parse.ts';
 
 /** The `$schema` every v1 Server Card carries. */
 export const SERVER_CARD_SCHEMA_URL = 'https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json';

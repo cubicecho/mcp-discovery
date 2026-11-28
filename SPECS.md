@@ -235,6 +235,17 @@ It runs fine next to Avahi on port 5353 (checked on Linux, 2026-11-05).
       on Linux, which isn't installed here)
 - [ ] Docker: document `network_mode: host` for advertising from a container
 
+### Phase 2b — shared core (2026-11-27)
+
+- [x] Generic parts moved to `@cubicecho/discovery-core` (`../discovery-core`) so
+      `@cubicecho/graphql-mdns-discovery` can share them. The public API here is unchanged.
+- [x] One mDNS responder per process, shared with any other discovery package. bonjour-service
+      unregisters a stopped service's records by name, so stopping one service used to take the host's
+      A/AAAA records with it and send goodbyes for them. Core now puts them back within RFC 6762's
+      one-second goodbye grace (`discovery-core/tests/mdns/network.test.ts`).
+- [ ] Publish discovery-core 0.1.0 (manual first publish, then `npm trust`), then refresh this
+      repo's `package-lock.json` against it
+
 ### Phase 3 — mcp-router
 
 - [ ] Carry the router decisions above (public by default, instance-id naming) into

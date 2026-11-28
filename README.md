@@ -164,6 +164,18 @@ mDNS only says where a host is. Its TXT record holds the endpoint path and the c
 and the catalog says what the host serves. mDNS needs multicast, which Docker's default bridge
 network drops, so a container that advertises needs `network_mode: host`.
 
+## Using it beside graphql-mdns-discovery
+
+An app that also advertises a GraphQL API with
+[`@cubicecho/graphql-mdns-discovery`](https://github.com/cubicecho/graphql-mdns-discovery) can mount
+both middlewares and run both advertisements. Both packages are built on `@cubicecho/discovery-core`:
+
+- they use different service types (`_mcp._tcp` and `_graphql._tcp`);
+- they serve different paths (`/.well-known/ai-catalog.json` and `*/server-card` here,
+  `/.well-known/graphql-services.json` there);
+- they share one mDNS responder, so stopping one advertisement leaves the other resolvable;
+- their exports have different names, and the shared error classes are one and the same.
+
 ## Design
 
 The decisions and the work list are in [SPECS.md](SPECS.md). In short: zod schemas mirror the
