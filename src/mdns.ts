@@ -3,16 +3,19 @@
  *
  * A separate entry point, `@cubicecho/mcp-discovery/mdns`, because it needs the optional peer dependency
  * bonjour-service. mDNS only says where a host is; its AI Catalog, read with `discoverCatalog`, says what it serves.
+ * Every advertisement and browse shares the process's one responder with any other package built on
+ * `@cubicecho/discovery-core`.
  */
 
-export { MDNS_DEFAULTS, type MdnsSettings } from './core/defaults.ts';
-export { AdvertiseError, type Advertisement, type AdvertiseOptions, advertise } from './mdns/advertise.ts';
-export { type Advertiser, type AdvertiserDeps, createAdvertiser } from './mdns/advertiser.ts';
+export { MDNS_DEFAULTS, type MdnsSettings } from '@cubicecho/discovery-core';
+export { AdvertiseError, type Advertisement, type Advertiser, type FoundService } from '@cubicecho/discovery-core/mdns';
+export { type AdvertiseOptions, advertise } from './mdns/advertise.ts';
+export { type AdvertiserDeps, createAdvertiser } from './mdns/advertiser.ts';
 export {
-  type FoundService,
   findHosts,
   type HostWatch,
   type HostWatchHandlers,
+  MCP_BROWSE,
   type McpHost,
   toMcpHost,
   watchHosts,

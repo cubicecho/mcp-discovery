@@ -6,9 +6,31 @@
  * the CORS and caching headers the spec asks for, and on the client side fetches a host's catalog and
  * every card in it, bounded in time and size. LAN advertising and browsing over mDNS is the separate
  * `@cubicecho/mcp-discovery/mdns` export.
+ *
+ * Serving, fetching and the errors come from `@cubicecho/discovery-core`, which graphql-mdns-discovery also
+ * builds on; they are re-exported here, so an app that uses both packages sees the same classes.
  */
 
-export { hostSlug } from './card/host-slug.ts';
+export {
+  DiscoveryError,
+  DocumentFetchError,
+  type DocumentHandler,
+  type DocumentRequest,
+  type DocumentResponse,
+  type DocumentSource,
+  documentHandler,
+  documentResponse,
+  FETCH_DEFAULTS,
+  type FetchOptions,
+  type FetchSettings,
+  hostSlug,
+  InvalidDocumentError,
+  requestOrigin,
+  SERVE_DEFAULTS,
+  type ServeSettings,
+  writeDocument,
+} from '@cubicecho/discovery-core';
+
 export {
   type CardConnection,
   cardConnection,
@@ -59,10 +81,8 @@ export {
   discover,
   discoverCatalog,
 } from './client/discover.ts';
-export { type FetchOptions, fetchAiCatalog, fetchServerCard } from './client/fetch-document.ts';
+export { fetchAiCatalog, fetchServerCard } from './client/fetch-document.ts';
 export { AI_CATALOG_MEDIA_TYPE, AI_CATALOG_WELL_KNOWN_PATH, SERVER_CARD_MEDIA_TYPE } from './core/consts.ts';
-export { FETCH_DEFAULTS, type FetchSettings, SERVE_DEFAULTS, type ServeSettings } from './core/defaults.ts';
-export { DiscoveryError, DocumentFetchError, InvalidDocumentError } from './core/errors.ts';
 export {
   type AdvertisedEndpoint,
   type CardContext,
@@ -70,13 +90,4 @@ export {
   discoveryMiddleware,
   type EndpointSource,
 } from './serve/discovery-middleware.ts';
-export { type DocumentRequest, type DocumentResponse, documentResponse } from './serve/document-response.ts';
-export {
-  aiCatalogHandler,
-  type DocumentHandler,
-  type DocumentSource,
-  documentHandler,
-  serverCardHandler,
-  writeDocument,
-} from './serve/node-handler.ts';
-export { requestOrigin } from './serve/request-origin.ts';
+export { aiCatalogHandler, serverCardHandler } from './serve/node-handler.ts';

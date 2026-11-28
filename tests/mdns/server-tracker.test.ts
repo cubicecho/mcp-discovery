@@ -1,8 +1,8 @@
+import { DocumentFetchError } from '@cubicecho/discovery-core';
 import { describe, expect, it } from 'vitest';
 import type { ServerCard } from '../../src/card/server-card.ts';
 import { createAiCatalog } from '../../src/catalog/ai-catalog.ts';
 import type { Discovery } from '../../src/client/discover.ts';
-import { DocumentFetchError } from '../../src/core/errors.ts';
 import { type McpHost, toMcpHost } from '../../src/mdns/browse.ts';
 import { createServerTracker, type LanServer } from '../../src/mdns/server-tracker.ts';
 import { sampleCard } from '../helpers.ts';

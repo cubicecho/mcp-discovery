@@ -5,6 +5,14 @@
  * someone else's `_mcp._tcp` service still parses, with defaults for whatever it leaves out.
  */
 
+import {
+  assertLocalPaths,
+  FLAG_ON,
+  readTxtFlag,
+  readTxtPath,
+  TXT_TLS_KEY,
+  TXT_VERSION_KEY,
+} from '@cubicecho/discovery-core/mdns';
 import { AI_CATALOG_WELL_KNOWN_PATH } from '../core/consts.ts';
 
 /** The DNS-SD service type, which bonjour-service turns into `_mcp._tcp`. */
@@ -16,11 +24,8 @@ const TXT_VERSION = '1';
 /** The endpoint path assumed when a record names none, and advertised when none is given. */
 export const DEFAULT_ENDPOINT_PATH = '/mcp';
 
-/** The value a flag key carries when it is on; a bare key does not survive bonjour-service's decoding. */
-const FLAG_ON = '1';
-
 /** The keys of the TXT record. */
-const TxtKey = { Version: 'txtvers', Path: 'path', Catalog: 'catalog', Tls: 'tls' } as const;
+const TxtKey = { Version: TXT_VERSION_KEY, Path: 'path', Catalog: 'catalog', Tls: TXT_TLS_KEY } as const;
 
 /** Where on an advertised host its MCP documents are. */
 export interface McpTxtRecord {
@@ -33,16 +38,6 @@ export interface McpTxtRecord {
 }
 
 /**
- * Whether a value from the network is safe to resolve against the host as a path.
- *
- * @param value - A TXT value.
- * @returns true for an absolute path; false for anything else, including `//other-host/…`.
- */
-function isLocalPath(value: unknown): value is string {
-  return typeof value === 'string' && value.startsWith('/') && value.startsWith('//') === false;
-}
-
-/**
  * The TXT record for an advertised host.
  *
  * @param record - Where the endpoint and catalog are.
@@ -50,11 +45,7 @@ function isLocalPath(value: unknown): value is string {
  * @throws If a path is not absolute, since a client would resolve it against the wrong place.
  */
 export function buildTxtRecord(record: McpTxtRecord): Record<string, string> {
-  for (const path of [record.path, record.catalogPath]) {
-    if (isLocalPath(path) === false) {
-      throw new Error(`An advertised path starts with a single "/"; got "${path}"`);
-    }
-  }
+  assertLocalPaths([record.path, record.catalogPath]);
   const txt: Record<string, string> = {
     [TxtKey.Version]: TXT_VERSION,
     [TxtKey.Path]: record.path,
@@ -73,11 +64,9 @@ export function buildTxtRecord(record: McpTxtRecord): Record<string, string> {
  * @returns Where the endpoint and catalog are; `/mcp` and the well-known catalog when unstated.
  */
 export function parseTxtRecord(txt: Readonly<Record<string, unknown>> | undefined): McpTxtRecord {
-  const path = txt?.[TxtKey.Path];
-  const catalogPath = txt?.[TxtKey.Catalog];
   return {
-    path: isLocalPath(path) ? path : DEFAULT_ENDPOINT_PATH,
-    catalogPath: isLocalPath(catalogPath) ? catalogPath : AI_CATALOG_WELL_KNOWN_PATH,
-    tls: txt?.[TxtKey.Tls] === FLAG_ON,
+    path: readTxtPath(txt, TxtKey.Path, DEFAULT_ENDPOINT_PATH),
+    catalogPath: readTxtPath(txt, TxtKey.Catalog, AI_CATALOG_WELL_KNOWN_PATH),
+    tls: readTxtFlag(txt, TxtKey.Tls),
   };
 }

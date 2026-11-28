@@ -2,10 +2,11 @@
  * Watching the local network for MCP servers: mDNS finds the hosts, and their AI Catalogs say what they serve.
  */
 
+import type { FetchSettings, MdnsSettings } from '@cubicecho/discovery-core';
+import { watchEntries } from '@cubicecho/discovery-core/mdns';
 import { discoverCatalog } from '../client/discover.ts';
-import { type FetchSettings, MDNS_DEFAULTS, type MdnsSettings } from '../core/defaults.ts';
-import { watchHosts } from './browse.ts';
-import { createServerTracker, type LanServer, type ServerWatchHandlers } from './server-tracker.ts';
+import { MCP_BROWSE } from './browse.ts';
+import { type LanServer, type ServerWatchHandlers, serverSource } from './server-tracker.ts';
 
 /** A running server watch. */
 export interface ServerWatch {
@@ -35,23 +36,7 @@ export async function watchServers(
   overrides: Partial<MdnsSettings> = {},
   fetchOverrides: Partial<FetchSettings> = {},
 ): Promise<ServerWatch> {
-  const { refreshMs } = { ...MDNS_DEFAULTS, ...overrides };
-  const tracker = createServerTracker(handlers, (catalogUrl) => discoverCatalog(catalogUrl, fetchOverrides));
-  const hostWatch = await watchHosts({
-    // hostUp reports a catalog that can't be read through onError rather than rejecting.
-    onUp: (host) => void tracker.hostUp(host),
-    onDown: (host) => tracker.hostDown(host),
-    onError: handlers.onError,
-  });
-  const timer = setInterval(() => void tracker.refresh(), refreshMs);
-  timer.unref();
-  return {
-    servers: tracker.servers,
-    refresh: tracker.refresh,
-    stop: async () => {
-      clearInterval(timer);
-      tracker.close();
-      await hostWatch.stop();
-    },
-  };
+  const source = serverSource((catalogUrl) => discoverCatalog(catalogUrl, fetchOverrides));
+  const { entries, ...watch } = await watchEntries(MCP_BROWSE, source, handlers, overrides);
+  return { ...watch, servers: entries };
 }

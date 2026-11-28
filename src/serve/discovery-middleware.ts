@@ -2,13 +2,18 @@
  * Everything a server needs to be discoverable over HTTP: its AI Catalog and a Server Card per MCP endpoint.
  */
 
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { IncomingMessage } from 'node:http';
+import {
+  answeringMiddleware,
+  type DocumentMiddleware,
+  requestOrigin,
+  requestPath,
+  type ServeSettings,
+  writeDocument,
+} from '@cubicecho/discovery-core';
 import { SERVER_CARD_PATH, type ServerCard, serverCardUrl } from '../card/server-card.ts';
 import { createAiCatalog, serverCardEntry } from '../catalog/ai-catalog.ts';
 import { AI_CATALOG_MEDIA_TYPE, AI_CATALOG_WELL_KNOWN_PATH, SERVER_CARD_MEDIA_TYPE } from '../core/consts.ts';
-import type { ServeSettings } from '../core/defaults.ts';
-import { writeDocument } from './node-handler.ts';
-import { requestOrigin } from './request-origin.ts';
 
 /** What a card builder is told about the request it answers. */
 export interface CardContext {
@@ -31,11 +36,7 @@ export interface AdvertisedEndpoint {
 export type EndpointSource = (request: IncomingMessage) => AdvertisedEndpoint[] | Promise<AdvertisedEndpoint[]>;
 
 /** Express-style middleware: it answers discovery requests and passes every other request to `next`. */
-export type DiscoveryMiddleware = (
-  request: IncomingMessage,
-  response: ServerResponse,
-  next: (error?: unknown) => void,
-) => void;
+export type DiscoveryMiddleware = DocumentMiddleware;
 
 /**
  * Middleware that serves `/.well-known/ai-catalog.json` and each endpoint's `<path>/server-card`.
@@ -52,8 +53,8 @@ export function discoveryMiddleware(
   endpoints: EndpointSource,
   overrides: Partial<ServeSettings> = {},
 ): DiscoveryMiddleware {
-  const answer = async (request: IncomingMessage, response: ServerResponse): Promise<boolean> => {
-    const { pathname } = new URL(request.url ?? '/', 'http://localhost');
+  return answeringMiddleware(async (request, response) => {
+    const pathname = requestPath(request);
     const isCatalog = pathname === AI_CATALOG_WELL_KNOWN_PATH;
     const isCard = pathname.endsWith(SERVER_CARD_PATH);
     if (isCatalog === false && isCard === false) {
@@ -76,16 +77,5 @@ export function discoveryMiddleware(
     const endpointUrl = new URL(endpoint.path, origin).href;
     writeDocument(request, response, await endpoint.card({ endpointUrl, request }), SERVER_CARD_MEDIA_TYPE, overrides);
     return true;
-  };
-
-  return (request, response, next) => {
-    answer(request, response).then(
-      (answered) => {
-        if (answered === false) {
-          next();
-        }
-      },
-      (error: unknown) => next(error),
-    );
-  };
+  });
 }

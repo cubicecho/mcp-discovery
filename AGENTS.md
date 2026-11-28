@@ -33,17 +33,25 @@ that emits.
 
 | Folder | The concept | Modules |
 | --- | --- | --- |
-| `core` | what every other folder shares | `consts` `defaults` `errors` `parse` |
+| `core` | MCP facts every other folder shares | `consts` |
 | `card` | one server's MCP Server Card | `server-card` |
 | `catalog` | a host's AI Catalog of cards | `ai-catalog` |
-| `serve` | answering HTTP requests for a document | `document-response` `node-handler` `discovery-middleware` `request-origin` |
+| `serve` | answering HTTP requests for a card or catalog | `node-handler` `discovery-middleware` |
 | `client` | fetching documents and discovering a host | `fetch-document` `discover` |
-| `mdns` | advertising and finding hosts and servers on a LAN | `txt-record` `advertise` `advertiser` `browse` `server-tracker` `watch-servers` `load-bonjour` `report-error` |
+| `mdns` | advertising and finding hosts and servers on a LAN | `txt-record` `advertise` `advertiser` `browse` `server-tracker` `watch-servers` |
+
+What isn't about MCP lives in [`@cubicecho/discovery-core`](../discovery-core), which
+graphql-mdns-discovery also builds on. That covers defaults, errors, `parseDocument`, `hostSlug`,
+document serving and fetching, and all the mDNS plumbing (the shared responder, browsing, the entry
+tracker). This package keeps the MCP parts: the schemas, the `_mcp._tcp` TXT layout, the
+middleware's paths, and thin wrappers that pass `type: 'mcp'` to core. Change shared behaviour in
+core, not here.
 
 There are two entry points, and they are the only files that re-export: `src/index.ts` (`.`)
-and `src/mdns.ts` (`./mdns`). Nothing reachable from `src/index.ts` may import `mdns/`,
+and `src/mdns.ts` (`./mdns`). Nothing reachable from `src/index.ts` may import `mdns/` or `@cubicecho/discovery-core/mdns`,
 because bonjour-service is an optional peer dependency. Only `load-bonjour.ts` imports it at
-runtime. A module imports another by its full path (`../core/errors.ts`).
+runtime, inside discovery-core. A module imports another by its full path (`../core/consts.ts`).
+The entry points re-export core's errors, defaults and serving helpers, so the public API is unchanged.
 
 `tests/mdns/network.test.ts` uses real multicast. It runs locally and is skipped when
 `CI=true`.

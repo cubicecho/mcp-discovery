@@ -218,6 +218,25 @@ for (const { path, module, names } of reexports(index)) {
   out.push('');
 }
 
+// Names re-exported from another package (`@cubicecho/discovery-core`) are listed by name only: their
+// doc comments live, and are indexed, in that package's own llms.txt.
+const packagePattern = /export\s+(type\s+)?\{([^}]*)\}\s*from\s*["'](@[\w-]+\/[\w-]+(?:\/[\w-]+)?)["'];/g;
+for (const [, blanketType, inner, specifier] of index.matchAll(packagePattern)) {
+  const names = inner
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== '');
+  out.push(`### from ${specifier}`, '', `Re-exported unchanged; documented in that package's llms.txt.`, '');
+  for (const entry of names) {
+    const isType = Boolean(blanketType) || entry.startsWith('type ');
+    const name = entry.replace(/^type\s+/, '');
+    out.push(isType ? `- \`${name}\` (type)` : `- \`${name}\``);
+    total += 1;
+    described += 1;
+  }
+  out.push('');
+}
+
 const rendered = `${out
   .join('\n')
   .replace(/\n{3,}/g, '\n\n')

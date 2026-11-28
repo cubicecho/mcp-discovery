@@ -1,3 +1,4 @@
+import { InvalidDocumentError } from '@cubicecho/discovery-core';
 import { describe, expect, it } from 'vitest';
 import {
   aiCatalogLinkHeader,
@@ -10,7 +11,6 @@ import {
   serverCardEntry,
 } from '../../src/catalog/ai-catalog.ts';
 import { SERVER_CARD_MEDIA_TYPE } from '../../src/core/consts.ts';
-import { InvalidDocumentError } from '../../src/core/errors.ts';
 import { sampleCard } from '../helpers.ts';
 
 describe('createAiCatalog', () => {

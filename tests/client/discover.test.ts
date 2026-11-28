@@ -1,9 +1,9 @@
+import { DocumentFetchError, InvalidDocumentError } from '@cubicecho/discovery-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { serverCardUrl } from '../../src/card/server-card.ts';
 import { createAiCatalog, inlineServerCardEntry, serverCardEntry } from '../../src/catalog/ai-catalog.ts';
 import { discover } from '../../src/client/discover.ts';
 import { AI_CATALOG_WELL_KNOWN_PATH } from '../../src/core/consts.ts';
-import { DocumentFetchError, InvalidDocumentError } from '../../src/core/errors.ts';
 import { aiCatalogHandler, serverCardHandler } from '../../src/serve/node-handler.ts';
 import { sampleCard, startServer, type TestServer } from '../helpers.ts';
 

@@ -1,5 +1,5 @@
+import type { Advertisement } from '@cubicecho/discovery-core/mdns';
 import { describe, expect, it, vi } from 'vitest';
-import type { Advertisement } from '../../src/mdns/advertise.ts';
 import { createAdvertiser } from '../../src/mdns/advertiser.ts';
 
 /** An advertiser over a fake announcer, with the setting under the test's control. */

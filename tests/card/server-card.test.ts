@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { InvalidDocumentError } from '@cubicecho/discovery-core';
 import { describe, expect, it } from 'vitest';
 import {
   cardConnection,
@@ -9,7 +10,6 @@ import {
   serverCardSchema,
   serverCardUrl,
 } from '../../src/card/server-card.ts';
-import { InvalidDocumentError } from '../../src/core/errors.ts';
 
 // Vendored from modelcontextprotocol/ext-server-card at 526201bb, the snapshot SEP-2127 was accepted on.
 const FIXTURES = join(import.meta.dirname, '../fixtures/server-card');

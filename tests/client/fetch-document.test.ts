@@ -1,7 +1,7 @@
+import { DocumentFetchError, InvalidDocumentError } from '@cubicecho/discovery-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fetchAiCatalog, fetchServerCard } from '../../src/client/fetch-document.ts';
 import { SERVER_CARD_MEDIA_TYPE } from '../../src/core/consts.ts';
-import { DocumentFetchError, InvalidDocumentError } from '../../src/core/errors.ts';
 import { serverCardHandler } from '../../src/serve/node-handler.ts';
 import { sampleCard, startServer, type TestServer } from '../helpers.ts';
 

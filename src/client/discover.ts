@@ -2,6 +2,7 @@
  * Domain-level discovery: read a host's AI Catalog, then every Server Card it lists.
  */
 
+import { DiscoveryError, type FetchOptions, type FetchSettings } from '@cubicecho/discovery-core';
 import type { ServerCard } from '../card/server-card.ts';
 import {
   type AiCatalog,
@@ -10,9 +11,7 @@ import {
   serverCardEntries,
 } from '../catalog/ai-catalog.ts';
 import { AI_CATALOG_WELL_KNOWN_PATH } from '../core/consts.ts';
-import type { FetchSettings } from '../core/defaults.ts';
-import { DiscoveryError } from '../core/errors.ts';
-import { type FetchOptions, fetchAiCatalog, fetchServerCard } from './fetch-document.ts';
+import { fetchAiCatalog, fetchServerCard } from './fetch-document.ts';
 
 /** A server found in a catalog, with the card that describes it. */
 export interface DiscoveredServer {
