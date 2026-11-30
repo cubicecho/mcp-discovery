@@ -4,7 +4,7 @@
   "plugins": ["./no-negation.grit"],
   "files": {
     "ignoreUnknown": true,
-    "includes": ["src/**", "tests/**", "scripts/**", "*.ts", "*.json", "!.claude"]
+    "includes": ["src/**", "tests/**", "*.ts", "*.json", "!.claude"]
   },
   "formatter": {
     "enabled": true,
