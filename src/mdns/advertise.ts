@@ -40,13 +40,16 @@ export interface AdvertiseOptions {
  * @param [overrides] - mDNS settings to change.
  * @returns The advertisement, to stop on shutdown.
  * @throws {@link AdvertiseError} If the announcement does not go out in time or the socket fails first.
- * @throws If bonjour-service is not installed.
+ * @throws If a path is not absolute, or bonjour-service is not installed.
  *
  * @remarks
  * It shares the process's one mDNS responder with any other discovery package (graphql-mdns-discovery, say),
  * so stopping one advertisement leaves the others resolvable.
  */
-export function advertise(options: AdvertiseOptions, overrides: Partial<MdnsSettings> = {}): Promise<Advertisement> {
+export async function advertise(
+  options: AdvertiseOptions,
+  overrides: Partial<MdnsSettings> = {},
+): Promise<Advertisement> {
   const { name, port, path = DEFAULT_ENDPOINT_PATH, catalogPath = AI_CATALOG_WELL_KNOWN_PATH, tls = false } = options;
   const txt = buildTxtRecord({ path, catalogPath, tls });
   return advertiseService(

@@ -91,6 +91,11 @@ describe('discover, against a host served by this package', () => {
     ]);
   });
 
+  it('rejects, rather than throwing, when the origin is not a URL', async () => {
+    const found = discover('not a url');
+    await expect(found).rejects.toThrow(TypeError);
+  });
+
   it('throws when the host has no catalog', async () => {
     server = await startServer((_request, response) => {
       response.writeHead(404);

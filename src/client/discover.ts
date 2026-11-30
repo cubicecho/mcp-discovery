@@ -84,7 +84,7 @@ async function readEntry(
  * @throws {@link DocumentFetchError} If the catalog itself could not be fetched.
  * @throws {@link InvalidDocumentError} If the catalog is not a valid 1.x catalog.
  */
-export function discover(
+export async function discover(
   origin: string,
   overrides: Partial<FetchSettings> = {},
   options: FetchOptions = {},
