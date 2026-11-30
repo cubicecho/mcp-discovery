@@ -2,7 +2,7 @@
  * Domain-level discovery: read a host's AI Catalog, then every Server Card it lists.
  */
 
-import { DiscoveryError, type FetchOptions, type FetchSettings } from '@cubicecho/discovery-core';
+import { DiscoveryError, type FetchOptions, type FetchSettings, InvalidDocumentError } from '@cubicecho/discovery-core';
 import type { ServerCard } from '../card/server-card.ts';
 import {
   type AiCatalog,
@@ -60,6 +60,10 @@ async function readEntry(
     if (entry.url === undefined) {
       return { server: { entry, card: parseInlineServerCard(entry, catalogUrl), cardUrl: null } };
     }
+    const isParsable = URL.canParse(entry.url, catalogUrl);
+    if (isParsable === false) {
+      throw new InvalidDocumentError(`${entry.identifier} has a url that cannot be parsed: ${entry.url}`, catalogUrl);
+    }
     const cardUrl = new URL(entry.url, catalogUrl).href;
     return { server: { entry, card: await fetchServerCard(cardUrl, overrides, options), cardUrl } };
   } catch (error) {
@@ -80,7 +84,7 @@ async function readEntry(
  * @throws {@link DocumentFetchError} If the catalog itself could not be fetched.
  * @throws {@link InvalidDocumentError} If the catalog is not a valid 1.x catalog.
  */
-export function discover(
+export async function discover(
   origin: string,
   overrides: Partial<FetchSettings> = {},
   options: FetchOptions = {},
