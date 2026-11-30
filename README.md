@@ -87,7 +87,7 @@ server.listen(port, '0.0.0.0', async () => {
 - [Beside graphql-mdns-discovery](https://github.com/cubicecho/mcp-discovery/blob/main/_agents/docs/beside-graphql-mdns-discovery.md)
 - [Common mistakes](https://github.com/cubicecho/mcp-discovery/blob/main/_agents/docs/common-mistakes.md)
 - [Every export](https://cdn.jsdelivr.net/npm/@cubicecho/mcp-discovery/llms.txt), as `llms.txt`
-- [Design decisions](https://github.com/cubicecho/mcp-discovery/blob/main/SPECS.md)
+- [Design decisions](https://github.com/cubicecho/mcp-discovery/blob/main/_agents/specs.md)
 - [Changelog](https://github.com/cubicecho/mcp-discovery/blob/main/CHANGELOG.md)
 
 ## License
