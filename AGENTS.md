@@ -69,7 +69,7 @@ There are two entry points, and they are the only files that re-export: `src/ind
   `card/server-card.ts` follows `schema.ts` in modelcontextprotocol/ext-server-card, and
   `catalog/ai-catalog.ts` follows the Agent-Card AI Catalog spec. When the spec moves, also update the
   vendored fixtures in `tests/fixtures/server-card/` and the commit noted in their test.
-- A new dependency, a public API change, or a change to a locked decision in `SPECS.md`.
+- A new dependency, a public API change, or a change to a locked decision in `_agents/specs.md`.
 
 ## Never
 
@@ -82,8 +82,8 @@ There are two entry points, and they are the only files that re-export: `src/ind
 
 ## Pointers
 
-**Read [`SPECS.md`](SPECS.md) before changing behaviour.** It has the relevant standards, the locked
-decisions, the open questions and the work list.
+**Read [`_agents/specs.md`](_agents/specs.md) before changing behaviour.** It has the relevant standards, the
+locked decisions, the open questions and the work list.
 
 The generic rules (TypeScript, Biome, doc comments, commits and releases) are in the `cubicecho_typescript`
 skill, the code rules are in the `coding-standards` skill, and the docs rules are in the
