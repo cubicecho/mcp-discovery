@@ -39,7 +39,7 @@ process.once('SIGTERM', async () => {
 - `key` is `<instance name>/<card name>`. Key your own state on it.
 - `connection` is the result of `cardConnection`, and is `null` when the card has no usable streamable-HTTP remote.
 - `onUp` fires for a new server, a changed card, and a host that moved to another address.
-- `onDown` fires when the host leaves, and when a re-read of its catalog no longer yields the server. `stop()` reports nothing.
+- `onDown` fires when the host leaves, when its catalog stops listing the server, and when the server's card fails to load `entryFailureLimit` reads in a row (`MDNS_DEFAULTS`). Until then a failing card keeps its server known. An inline card that stops validating is reported down at once. `stop()` reports nothing.
 - `onError` gets each catalog and card that couldn't be read, and socket errors. Without it they become process warnings.
 
 ## When catalogs are read

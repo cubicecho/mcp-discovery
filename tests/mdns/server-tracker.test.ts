@@ -1,7 +1,7 @@
-import { DocumentFetchError } from '@cubicecho/discovery-core';
+import { DocumentFetchError, InvalidDocumentError } from '@cubicecho/discovery-core';
 import { describe, expect, it } from 'vitest';
 import type { ServerCard } from '../../src/card/server-card.ts';
-import { createAiCatalog } from '../../src/catalog/ai-catalog.ts';
+import { createAiCatalog, serverCardEntry } from '../../src/catalog/ai-catalog.ts';
 import type { Discovery } from '../../src/client/discover.ts';
 import { type McpHost, toMcpHost } from '../../src/mdns/browse.ts';
 import { createServerTracker, type LanServer } from '../../src/mdns/server-tracker.ts';
@@ -107,6 +107,46 @@ describe('createServerTracker', () => {
     expect(errors.map((error) => error.message)).toEqual(['down for a moment']);
     expect(events).toEqual(['up nas/io.github.cubicecho/weather']);
     expect(tracker.servers()).toHaveLength(1);
+  });
+
+  it('keeps a server whose card fails to load, until it fails three reads in a row', async () => {
+    const readings: Discovery[] = [];
+    const events: string[] = [];
+    const errors: string[] = [];
+    const tracker = createServerTracker(
+      {
+        onUp: (server) => events.push(`up ${server.key}`),
+        onDown: (server) => events.push(`down ${server.key}`),
+        onError: (error) => errors.push(error.message),
+      },
+      async () => readings.shift() ?? found(nas.catalogUrl, []),
+    );
+    const cardUrl = `${nas.origin}/mcp/server-card`;
+    // The catalog names the card by a relative URL; a discovered server carries the absolute one.
+    const entry = serverCardEntry('urn:air:test:mcp:weather', '/mcp/server-card');
+    const good: Discovery = { ...found(nas.catalogUrl, []), servers: [{ entry, card: weather, cardUrl }] };
+    const error = new DocumentFetchError('card 503', cardUrl, 503);
+    const malformed = { ...entry, identifier: 'urn:air:test:mcp:malformed', url: 'http://[' };
+    const bad: Discovery = {
+      ...found(nas.catalogUrl, []),
+      failures: [
+        { entry: malformed, error: new InvalidDocumentError('malformed', nas.catalogUrl) },
+        { entry, error },
+      ],
+    };
+    readings.push(good, bad, bad, good, bad, bad, bad);
+
+    await tracker.hostUp(nas);
+    await tracker.refresh();
+    await tracker.refresh();
+    expect(tracker.servers()).toHaveLength(1);
+    await tracker.refresh();
+    await tracker.refresh();
+    await tracker.refresh();
+    expect(events).toEqual(['up nas/io.github.cubicecho/weather']);
+    await tracker.refresh();
+    expect(events).toEqual(['up nas/io.github.cubicecho/weather', 'down nas/io.github.cubicecho/weather']);
+    expect(errors).toContain('card 503');
   });
 
   it('drops a read that finishes after its host left, or after close', async () => {
