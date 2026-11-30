@@ -67,6 +67,30 @@ describe('discover, against a host served by this package', () => {
     expect(missing?.error).toMatchObject({ status: 404 });
   });
 
+  it('reports an entry whose URL cannot be parsed, and still reads the rest', async () => {
+    const weather = sampleCard('io.github.cubicecho/weather');
+    const serveCard = serverCardHandler(() => weather);
+    const catalog = {
+      specVersion: '1.0',
+      entries: [
+        { ...serverCardEntry('urn:air:test:mcp:malformed', '/card'), url: 'http://[' },
+        serverCardEntry('urn:air:test:mcp:weather', '/card'),
+      ],
+    };
+    server = await startServer(async (request, response) => {
+      if (request.url === '/card') {
+        await serveCard(request, response);
+        return;
+      }
+      response.end(JSON.stringify(catalog));
+    });
+    const { servers, failures } = await discover(server.origin);
+    expect(servers.map(({ card }) => card.name)).toEqual([weather.name]);
+    expect(failures.map(({ entry, error }) => [entry.identifier, error.constructor])).toEqual([
+      ['urn:air:test:mcp:malformed', InvalidDocumentError],
+    ]);
+  });
+
   it('throws when the host has no catalog', async () => {
     server = await startServer((_request, response) => {
       response.writeHead(404);
