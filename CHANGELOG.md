@@ -1,3 +1,11 @@
+## [0.5.1](https://github.com/cubicecho/mcp-discovery/compare/v0.5.0...v0.5.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* reject instead of throwing from advertise and discover ([85be265](https://github.com/cubicecho/mcp-discovery/commit/85be26520215d2cb8170b7a0c82d2dde36c41d53)), closes [#13](https://github.com/cubicecho/mcp-discovery/issues/13)
+* report a catalog entry with a malformed URL as a failure ([17ca091](https://github.com/cubicecho/mcp-discovery/commit/17ca091334b176faff1bd16bbeeffe0f3f8f9669)), closes [#12](https://github.com/cubicecho/mcp-discovery/issues/12)
+
 # [0.4.0](https://github.com/cubicecho/mcp-discovery/compare/v0.3.0...v0.4.0) (2026-11-28)
 
 
