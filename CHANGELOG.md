@@ -1,3 +1,10 @@
+# [0.6.0](https://github.com/cubicecho/mcp-discovery/compare/v0.5.1...v0.6.0) (2026-11-30)
+
+
+### Features
+
+* keep a server known while its card fails to load ([0896d81](https://github.com/cubicecho/mcp-discovery/commit/0896d81c5840c83174e8d1edb2825da194c8deaf))
+
 ## [0.5.1](https://github.com/cubicecho/mcp-discovery/compare/v0.5.0...v0.5.1) (2026-11-30)
 
 
