@@ -4,6 +4,7 @@
  * Kept apart from mDNS so it can be driven, and tested, by anything that reports hosts.
  */
 
+import type { MdnsSettings } from '@cubicecho/discovery-core';
 import { createEntryTracker, type EntrySource, type EntryWatchHandlers } from '@cubicecho/discovery-core/mdns';
 import { type CardConnection, cardConnection, type ServerCard } from '../card/server-card.ts';
 import type { Discovery } from '../client/discover.ts';
@@ -42,6 +43,20 @@ export interface ServerTracker {
 }
 
 /**
+ * The URLs of the cards a read could not load, as a known server's `cardUrl` has them.
+ *
+ * @param discovery - The read.
+ * @returns Absolute URLs; an inline card has none, and neither does one whose URL can't be parsed.
+ */
+function failedCardUrls(discovery: Discovery): Set<string> {
+  const urls = discovery.failures.flatMap(({ entry: { url } }) => {
+    const isParsable = url !== undefined && URL.canParse(url, discovery.catalogUrl);
+    return isParsable ? [new URL(url, discovery.catalogUrl).href] : [];
+  });
+  return new Set(urls);
+}
+
+/**
  * How the entry tracker reads an MCP host: its catalog's cards, keyed `<instance>/<card name>`.
  *
  * @param readCatalog - Reads a host's catalog.
@@ -51,6 +66,7 @@ export function serverSource(readCatalog: CatalogReader): EntrySource<McpHost, L
   return {
     readHost: async (host) => {
       const discovery = await readCatalog(host.catalogUrl);
+      const failedUrls = failedCardUrls(discovery);
       return {
         entries: discovery.servers.map(({ card, cardUrl }) => ({
           key: `${host.name}/${card.name}`,
@@ -60,6 +76,7 @@ export function serverSource(readCatalog: CatalogReader): EntrySource<McpHost, L
           connection: cardConnection(card),
         })),
         failures: discovery.failures.map((failure) => failure.error),
+        isFailed: ({ cardUrl }) => cardUrl !== null && failedUrls.has(cardUrl),
       };
     },
     keyOf: (server) => server.key,
@@ -72,9 +89,14 @@ export function serverSource(readCatalog: CatalogReader): EntrySource<McpHost, L
  *
  * @param handlers - Told about servers coming, changing and going, and about errors.
  * @param readCatalog - Reads a host's catalog.
+ * @param [overrides] - mDNS settings to change; `entryFailureLimit` is how many failed reads in a row a server survives.
  * @returns The tracker.
  */
-export function createServerTracker(handlers: ServerWatchHandlers, readCatalog: CatalogReader): ServerTracker {
-  const { entries, ...tracker } = createEntryTracker(handlers, serverSource(readCatalog));
+export function createServerTracker(
+  handlers: ServerWatchHandlers,
+  readCatalog: CatalogReader,
+  overrides: Partial<MdnsSettings> = {},
+): ServerTracker {
+  const { entries, ...tracker } = createEntryTracker(handlers, serverSource(readCatalog), overrides);
   return { ...tracker, servers: entries };
 }

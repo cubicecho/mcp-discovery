@@ -57,8 +57,8 @@
     "coverage": "vitest run --coverage"
   },
   "peerDependencies": {
-    "zod": ">=4.1",
-    "bonjour-service": ">=1.4"
+    "bonjour-service": ">=1.4",
+    "zod": ">=4.1"
   },
   "peerDependenciesMeta": {
     "bonjour-service": {
@@ -79,6 +79,6 @@
     "zod": "^4.6.7"
   },
   "dependencies": {
-    "@cubicecho/discovery-core": "^0.1.0"
+    "@cubicecho/discovery-core": "^1.1.0"
   }
 }

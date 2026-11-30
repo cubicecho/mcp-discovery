@@ -13,7 +13,7 @@ Mistakes that type-check and mostly fail silently, each with what happens and th
 - [Letting one host end a loop over findHosts](#letting-one-host-end-a-loop-over-findhosts)
 - [Giving two endpoints on a host the same card name](#giving-two-endpoints-on-a-host-the-same-card-name)
 - [Deleting a server's settings on onDown](#deleting-a-servers-settings-on-ondown)
-- [Throwing from a watch handler](#throwing-from-a-watch-handler)
+- [Rejecting from an async watch handler](#rejecting-from-an-async-watch-handler)
 
 ## Ignoring failures
 
@@ -124,11 +124,11 @@ console.log(discoveries.length);
 
 ## Deleting a server's settings on onDown
 
-`onDown` also fires when a reboot drops the host, and when one card fails to load on a refresh. Mark the server offline and keep its settings; `onUp` reports it again under the same `key`.
+`onDown` also fires when a reboot drops the host, and when a card fails to load several reads in a row. Mark the server offline and keep its settings; `onUp` reports it again under the same `key`.
 
-## Throwing from a watch handler
+## Rejecting from an async watch handler
 
-An error thrown by `watchServers`' `onUp` or `onDown` does not reach `onError`. It is an unhandled rejection, and if the process survives it, that host's catalog is never read again. A rejected promise from an `async` handler is unhandled too. Catch inside the handler.
+`watchServers` sends an error its `onUp` or `onDown` throws to `onError`, but it doesn't await a promise they return, so a rejected one is unhandled and ends the process. Catch inside the handler.
 
 ```ts
 import { type LanServer, watchServers } from '@cubicecho/mcp-discovery/mdns';
