@@ -21,6 +21,12 @@ export {
   watchHosts,
 } from './mdns/browse.ts';
 export {
+  createServerFinder,
+  type FoundServer,
+  type ServerFinder,
+  type ServerFinderDeps,
+} from './mdns/server-finder.ts';
+export {
   type CatalogReader,
   createServerTracker,
   type LanServer,

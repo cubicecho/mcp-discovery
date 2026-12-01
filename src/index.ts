@@ -31,6 +31,7 @@ export {
   writeDocument,
 } from '@cubicecho/discovery-core';
 
+export { isSameEndpoint } from './card/same-endpoint.ts';
 export {
   type CardConnection,
   cardConnection,

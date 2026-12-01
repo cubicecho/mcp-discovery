@@ -2,6 +2,11 @@
 
 `watchServers` browses for hosts, reads each one's AI Catalog, and reports MCP servers as they appear, change and go. Which of them to connect to is the caller's policy.
 
+- [When catalogs are read](#when-catalogs-are-read)
+- [Following a setting](#following-a-setting)
+- [Choosing what to link](#choosing-what-to-link)
+- [Without mDNS](#without-mdns)
+
 ```ts
 import { type LanServer, watchServers } from '@cubicecho/mcp-discovery/mdns';
 
@@ -56,6 +61,41 @@ await watch.stop();
 ```
 
 When a whole catalog can't be read, what was known about the host stays. When one card in a readable catalog fails, that server is reported down until a later read succeeds.
+
+## Following a setting
+
+`createServerFinder` is the watch behind an on/off setting: it starts and stops to match, holds what it found, and leaves out this process and servers with nothing to connect to. A service makes its own list of suggestions from `servers()`.
+
+```ts
+import { isSameEndpoint } from '@cubicecho/mcp-discovery';
+import { createServerFinder } from '@cubicecho/mcp-discovery/mdns';
+
+const settings = { lanDiscovery: true };
+const added = ['http://nas.local:3000/mcp'];
+
+const finder = createServerFinder({
+  isWanted: () => settings.lanDiscovery,
+  ownInstanceName: () => 'My Router on nas',
+  isOffered: ({ card }) => card._meta?.['io.github.cubicecho.mcp-router/role'] === undefined,
+  onUp: ({ key, connection }) => console.log(key, connection.url),
+  log: (message) => console.log(`[discovery] ${message}`),
+});
+
+await finder.sync(); // after listen, and again whenever the setting changes
+
+for (const { card, connection } of finder.servers()) {
+  const isAdded = added.some((url) => isSameEndpoint(url, connection.url));
+  console.log(card.name, isAdded);
+}
+
+await finder.close(); // on shutdown
+```
+
+- `sync` and `close` run one after another. A watch that can't start is logged, and the next `sync` tries again.
+- `servers()` is empty while not watching, so read `isWatching()` to tell "off" from "nothing found".
+- `isOffered` defaults to every server. `onUp` is also called for a changed card or a new address, so it is where a service moves a saved URL.
+- `isSameEndpoint` ignores a trailing slash, a fragment, a default port and the host's case. The query counts.
+- The finder only offers. Add a server when a person asks for it.
 
 ## Choosing what to link
 
