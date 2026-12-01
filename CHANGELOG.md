@@ -1,3 +1,10 @@
+# [0.7.0](https://github.com/cubicecho/mcp-discovery/compare/v0.6.0...v0.7.0) (2026-12-01)
+
+
+### Features
+
+* a server watch that follows a setting ([5c595cc](https://github.com/cubicecho/mcp-discovery/commit/5c595cc928f37b3727a5be96cb65a8969a7f00da))
+
 # [0.6.0](https://github.com/cubicecho/mcp-discovery/compare/v0.5.1...v0.6.0) (2026-11-30)
 
 
