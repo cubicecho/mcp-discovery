@@ -94,8 +94,8 @@ export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
     const hasOwnName = server.host.name === deps.ownInstanceName();
     const isOnOwnPort = ownPort !== null && isOwnService(server.host, ownPort);
     const isSelf = hasOwnName || isOnOwnPort;
-    const isFindable = isSelf === false && isConnectable(server) && isOffered(server);
-    if (isFindable === false) {
+    const shouldDrop = isSelf || isConnectable(server) === false || isOffered(server) === false;
+    if (shouldDrop) {
       // A known server whose card changed may have stopped being one to offer.
       found.delete(server.key);
       return;
@@ -106,12 +106,14 @@ export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
 
   const handlersFor = ({ signal }: AbortController): ServerWatchHandlers => ({
     onUp: (server) => {
-      if (signal.aborted === false) {
+      const isCurrent = signal.aborted === false;
+      if (isCurrent) {
         serverUp(server);
       }
     },
     onDown: (server) => {
-      if (signal.aborted === false) {
+      const isCurrent = signal.aborted === false;
+      if (isCurrent) {
         found.delete(server.key);
       }
     },
@@ -144,7 +146,8 @@ export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
   };
 
   const apply = async (): Promise<void> => {
-    if (deps.isWanted() === false) {
+    const isUnwanted = deps.isWanted() === false;
+    if (isUnwanted) {
       await stop();
       return;
     }

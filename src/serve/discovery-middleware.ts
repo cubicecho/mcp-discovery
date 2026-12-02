@@ -57,7 +57,8 @@ export function discoveryMiddleware(
     const pathname = requestPath(request);
     const isCatalog = pathname === AI_CATALOG_WELL_KNOWN_PATH;
     const isCard = pathname.endsWith(SERVER_CARD_PATH);
-    if (isCatalog === false && isCard === false) {
+    const isOtherRequest = isCatalog === false && isCard === false;
+    if (isOtherRequest) {
       return false;
     }
     const origin = requestOrigin(request);
