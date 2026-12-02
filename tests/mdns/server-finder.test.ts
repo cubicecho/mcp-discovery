@@ -85,6 +85,23 @@ describe('createServerFinder', () => {
     expect(onUp).not.toHaveBeenCalled();
   });
 
+  it('skips a host this machine announces on its own port, whatever its name', async () => {
+    const { finder, network } = setup({ ownPort: () => 3000 });
+    await finder.sync();
+    const ownHost = (port: number) =>
+      ({
+        ...lanServer('Renamed Router').host,
+        host: 'elsewhere.local',
+        addresses: ['127.0.0.1'],
+        port,
+      }) as LanServer['host'];
+    network[0]?.onUp?.(lanServer('Renamed Router', { host: ownHost(3000) }));
+    network[0]?.onUp?.(
+      lanServer('Skills on this machine', { host: { ...ownHost(8080), name: 'Skills on this machine' } }),
+    );
+    expect(finder.servers().map(({ host }) => host.name)).toEqual(['Skills on this machine']);
+  });
+
   it('drops a known server whose card stops offering a connection', async () => {
     const { finder, network } = setup();
     await finder.sync();
