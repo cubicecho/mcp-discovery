@@ -68,9 +68,16 @@ export const catalogEntrySchema = z
     /** RFC 3339 timestamp of the entry's last change. */
     updatedAt: z.string().optional(),
   })
-  .refine((entry) => (entry.url === undefined) !== (entry.data === undefined), {
-    message: 'An entry carries exactly one of `url` or `data`',
-  });
+  .refine(
+    (entry) => {
+      const hasUrl = entry.url !== undefined;
+      const hasData = entry.data !== undefined;
+      return hasUrl !== hasData;
+    },
+    {
+      message: 'An entry carries exactly one of `url` or `data`',
+    },
+  );
 
 /** An AI Catalog. Unknown fields are kept, as the spec asks of readers. */
 export const aiCatalogSchema = z.looseObject({
@@ -154,7 +161,11 @@ export function inlineServerCardEntry(identifier: string, card: ServerCard): Ser
  * @throws If either part is empty or contains a colon, which would shift the URN's segments.
  */
 export function airIdentifier(publisher: string, name: string): string {
-  const isMalformed = [publisher, name].some((part) => part === '' || part.includes(':'));
+  const isMalformed = [publisher, name].some((part) => {
+    const isEmpty = part === '';
+    const hasColon = part.includes(':');
+    return isEmpty || hasColon;
+  });
   if (isMalformed) {
     throw new Error(`A urn:air publisher and name are non-empty and colon-free; got "${publisher}" and "${name}"`);
   }

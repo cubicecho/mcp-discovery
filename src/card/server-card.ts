@@ -187,13 +187,17 @@ export interface CardConnection {
 export function cardConnection(card: ServerCard): CardConnection | null {
   const remote = card.remotes?.find((candidate) => {
     const isStreamable = candidate.type === TRANSPORT_STREAMABLE_HTTP;
-    return isStreamable && candidate.url.includes('{') === false;
+    const isTemplated = candidate.url.includes('{');
+    return isStreamable && isTemplated === false;
   });
   if (!remote) {
     return null;
   }
   const requiredHeaders = (remote.headers ?? [])
-    .filter((header) => header.isRequired === true && header.value === undefined && header.default === undefined)
+    .filter((header) => {
+      const hasValue = header.value !== undefined || header.default !== undefined;
+      return header.isRequired && hasValue === false;
+    })
     .map((header) => header.name);
   return { url: remote.url, requiredHeaders };
 }

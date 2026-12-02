@@ -7,6 +7,9 @@ import type { CardConnection } from '../card/server-card.ts';
 import type { LanServer, ServerWatchHandlers } from './server-tracker.ts';
 import { type ServerWatch, watchServers } from './watch-servers.ts';
 
+/** What every line this finder logs starts with. */
+const LOG_PREFIX = 'LAN discovery: ';
+
 /** A server on the network that can be connected to. */
 export interface FoundServer extends LanServer {
   connection: CardConnection;
@@ -117,7 +120,7 @@ export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
         found.delete(server.key);
       }
     },
-    onError: (error) => deps.log(`LAN discovery: ${error.message}`),
+    onError: (error) => deps.log(`${LOG_PREFIX}${error.message}`),
   });
 
   const stop = async (): Promise<void> => {
@@ -129,7 +132,7 @@ export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
     reports.abort();
     found.clear();
     await watch.stop();
-    deps.log('LAN discovery: stopped watching for MCP servers');
+    deps.log(`${LOG_PREFIX}stopped watching for MCP servers`);
   };
 
   const start = async (): Promise<void> => {
@@ -137,11 +140,11 @@ export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
     try {
       const watch = await startWatch(handlersFor(reports));
       running = { watch, reports };
-      deps.log('LAN discovery: watching for MCP servers');
+      deps.log(`${LOG_PREFIX}watching for MCP servers`);
     } catch (error) {
       reports.abort();
       found.clear();
-      deps.log(`LAN discovery: could not watch: ${error instanceof Error ? error.message : String(error)}`);
+      deps.log(`${LOG_PREFIX}could not watch: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
 
