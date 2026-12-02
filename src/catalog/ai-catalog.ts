@@ -44,7 +44,9 @@ export const hostInfoSchema = z.looseObject({
   displayName: z.string().min(1),
   /** A verifiable id for the host: a DID or a domain. */
   identifier: z.string().optional(),
+  /** Where the host documents what it offers. */
   documentationUrl: z.string().optional(),
+  /** The host's logo, for a client to show. */
   logoUrl: z.string().optional(),
 });
 

@@ -12,6 +12,7 @@ const LOG_PREFIX = 'LAN discovery: ';
 
 /** A server on the network that can be connected to. */
 export interface FoundServer extends LanServer {
+  /** How to connect; never null here, since a server without one is not found. */
   connection: CardConnection;
 }
 
@@ -25,13 +26,13 @@ export interface ServerFinderDeps {
    * The port this process advertises, so it never finds itself under another name either: a host announced from
    * this machine on this port is skipped. Null when it advertises none.
    *
-   * @defaultValue only the instance name is checked
+   * @defaultValue `() => null`
    */
   ownPort?: () => number | null;
   /**
    * Whether a server may be offered, such as a router leaving out other routers.
    *
-   * @defaultValue every server is
+   * @defaultValue `() => true`
    */
   isOffered?: (server: FoundServer) => boolean;
   /** Told about each offered server as it appears, changes or moves to another address. */

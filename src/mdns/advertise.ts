@@ -25,7 +25,11 @@ export interface AdvertiseOptions {
    * @defaultValue `AI_CATALOG_WELL_KNOWN_PATH`
    */
   catalogPath?: string;
-  /** The host speaks HTTPS. */
+  /**
+   * The host speaks HTTPS.
+   *
+   * @defaultValue `false`
+   */
   tls?: boolean;
   /** The mDNS hostname to advertise; the machine's own name plus `.local` when unset. */
   host?: string;
