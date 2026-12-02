@@ -1,3 +1,10 @@
+# [0.8.0](https://github.com/cubicecho/mcp-discovery/compare/v0.7.0...v0.8.0) (2026-12-02)
+
+
+### Features
+
+* **mdns:** skip this process's own announcement by its port too ([6e7c455](https://github.com/cubicecho/mcp-discovery/commit/6e7c455d619c18683f693cd4318da37297c7b000))
+
 # [0.7.0](https://github.com/cubicecho/mcp-discovery/compare/v0.6.0...v0.7.0) (2026-12-01)
 
 
