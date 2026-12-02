@@ -2,6 +2,7 @@
  * Keeping a watch for MCP servers in step with a setting that can change while the process runs.
  */
 
+import { isOwnService } from '@cubicecho/discovery-core/mdns';
 import type { CardConnection } from '../card/server-card.ts';
 import type { LanServer, ServerWatchHandlers } from './server-tracker.ts';
 import { type ServerWatch, watchServers } from './watch-servers.ts';
@@ -17,6 +18,13 @@ export interface ServerFinderDeps {
   isWanted: () => boolean;
   /** The mDNS instance name this process advertises under, so it never finds itself; null when it has none. */
   ownInstanceName: () => string | null;
+  /**
+   * The port this process advertises, so it never finds itself under another name either: a host announced from
+   * this machine on this port is skipped. Null when it advertises none.
+   *
+   * @defaultValue only the instance name is checked
+   */
+  ownPort?: () => number | null;
   /**
    * Whether a server may be offered, such as a router leaving out other routers.
    *
@@ -66,7 +74,7 @@ function isConnectable(server: LanServer): server is FoundServer {
 /**
  * A finder that watches nothing until the first `sync`.
  *
- * @param deps - The setting, this process's own name, what to offer, the log and optionally the watcher.
+ * @param deps - The setting, this process's own name and port, what to offer, the log and optionally the watcher.
  * @returns The finder.
  *
  * @remarks
@@ -82,7 +90,9 @@ export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
   let queue: Promise<void> = Promise.resolve();
 
   const serverUp = (server: LanServer): void => {
-    const isSelf = server.host.name === deps.ownInstanceName();
+    const ownPort = deps.ownPort?.() ?? null;
+    const isSelf =
+      server.host.name === deps.ownInstanceName() || (ownPort !== null && isOwnService(server.host, ownPort));
     const isFindable = isSelf === false && isConnectable(server) && isOffered(server);
     if (isFindable === false) {
       // A known server whose card changed may have stopped being one to offer.

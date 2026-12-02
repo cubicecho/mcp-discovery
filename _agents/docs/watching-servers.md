@@ -76,6 +76,7 @@ const added = ['http://nas.local:3000/mcp'];
 const finder = createServerFinder({
   isWanted: () => settings.lanDiscovery,
   ownInstanceName: () => 'My Router on nas',
+  ownPort: () => 3000,
   isOffered: ({ card }) => card._meta?.['io.github.cubicecho.mcp-router/role'] === undefined,
   onUp: ({ key, connection }) => console.log(key, connection.url),
   log: (message) => console.log(`[discovery] ${message}`),
@@ -93,6 +94,7 @@ await finder.close(); // on shutdown
 
 - `sync` and `close` run one after another. A watch that can't start is logged, and the next `sync` tries again.
 - `servers()` is empty while not watching, so read `isWatching()` to tell "off" from "nothing found".
+- `ownPort` also skips a host announced from this machine (its mDNS name or an interface address) on that port, whatever its name. Other services on the machine listen on other ports and are still offered.
 - `isOffered` defaults to every server. `onUp` is also called for a changed card or a new address, so it is where a service moves a saved URL.
 - `isSameEndpoint` ignores a trailing slash, a fragment, a default port and the host's case. The query counts.
 - The finder only offers. Add a server when a person asks for it.
