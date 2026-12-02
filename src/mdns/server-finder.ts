@@ -91,8 +91,9 @@ export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
 
   const serverUp = (server: LanServer): void => {
     const ownPort = deps.ownPort?.() ?? null;
-    const isSelf =
-      server.host.name === deps.ownInstanceName() || (ownPort !== null && isOwnService(server.host, ownPort));
+    const hasOwnName = server.host.name === deps.ownInstanceName();
+    const isOnOwnPort = ownPort !== null && isOwnService(server.host, ownPort);
+    const isSelf = hasOwnName || isOnOwnPort;
     const isFindable = isSelf === false && isConnectable(server) && isOffered(server);
     if (isFindable === false) {
       // A known server whose card changed may have stopped being one to offer.
