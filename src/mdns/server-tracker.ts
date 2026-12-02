@@ -7,6 +7,7 @@
 import type { MdnsSettings } from '@cubicecho/discovery-core';
 import { createEntryTracker, type EntrySource, type EntryWatchHandlers } from '@cubicecho/discovery-core/mdns';
 import { type CardConnection, cardConnection, type ServerCard } from '../card/server-card.ts';
+import { resolveEntryUrl } from '../catalog/ai-catalog.ts';
 import type { Discovery } from '../client/discover.ts';
 import type { McpHost } from './browse.ts';
 
@@ -49,9 +50,9 @@ export interface ServerTracker {
  * @returns Absolute URLs; an inline card has none, and neither does one whose URL can't be parsed.
  */
 function failedCardUrls(discovery: Discovery): Set<string> {
-  const urls = discovery.failures.flatMap(({ entry: { url } }) => {
-    const isParsable = url !== undefined && URL.canParse(url, discovery.catalogUrl);
-    return isParsable ? [new URL(url, discovery.catalogUrl).href] : [];
+  const urls = discovery.failures.flatMap(({ entry }) => {
+    const cardUrl = resolveEntryUrl(entry, discovery.catalogUrl);
+    return cardUrl === null ? [] : [cardUrl];
   });
   return new Set(urls);
 }

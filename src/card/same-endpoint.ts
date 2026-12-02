@@ -2,6 +2,19 @@
  * Telling whether two URLs are the same MCP endpoint.
  */
 
+/** One or more slashes at the end of a path. */
+const TRAILING_SLASHES = /\/+$/;
+
+/**
+ * A URL path without its trailing slashes.
+ *
+ * @param pathname - A URL's path.
+ * @returns The path, e.g. `/mcp` for `/mcp/`; the root `/` becomes empty.
+ */
+export function withoutTrailingSlashes(pathname: string): string {
+  return pathname.replace(TRAILING_SLASHES, '');
+}
+
 /**
  * One spelling of an endpoint URL.
  *
@@ -14,7 +27,7 @@ function normalized(url: string): string {
     return url;
   }
   const { origin, pathname, search } = new URL(url);
-  return `${origin}${pathname.replace(/\/+$/, '')}${search}`;
+  return `${origin}${withoutTrailingSlashes(pathname)}${search}`;
 }
 
 /**

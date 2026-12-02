@@ -7,6 +7,7 @@
 
 import { parseDocument } from '@cubicecho/discovery-core';
 import { z } from 'zod';
+import { withoutTrailingSlashes } from './same-endpoint.ts';
 
 /** The `$schema` every v1 Server Card carries. */
 export const SERVER_CARD_SCHEMA_URL = 'https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json';
@@ -163,7 +164,7 @@ export function createServerCard(fields: ServerCardFields): ServerCard {
  */
 export function serverCardUrl(streamableHttpUrl: string): string {
   const url = new URL(streamableHttpUrl);
-  url.pathname = `${url.pathname.replace(/\/+$/, '')}${SERVER_CARD_PATH}`;
+  url.pathname = `${withoutTrailingSlashes(url.pathname)}${SERVER_CARD_PATH}`;
   url.search = '';
   url.hash = '';
   return url.href;

@@ -184,6 +184,19 @@ export function parseInlineServerCard(entry: ServerCardEntry, source: string): S
 }
 
 /**
+ * Where an entry's artifact is fetched from, made absolute against the catalog's URL.
+ *
+ * @param entry - A catalog entry.
+ * @param catalogUrl - The catalog's URL; a relative entry URL resolves against it.
+ * @returns The absolute URL, or null when the entry carries its artifact inline or its URL does not parse.
+ */
+export function resolveEntryUrl(entry: CatalogEntry, catalogUrl: string): string | null {
+  const { url } = entry;
+  const isResolvable = url !== undefined && URL.canParse(url, catalogUrl);
+  return isResolvable ? new URL(url, catalogUrl).href : null;
+}
+
+/**
  * A `Link` header value that points at an AI Catalog, for a site's other responses to carry.
  *
  * @param catalogUrl - The catalog's URL, absolute or relative to the response.

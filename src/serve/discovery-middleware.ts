@@ -62,20 +62,21 @@ export function discoveryMiddleware(
       return false;
     }
     const origin = requestOrigin(request);
+    const endpointUrlFor = (endpoint: AdvertisedEndpoint): string => new URL(endpoint.path, origin).href;
     const listed = await endpoints(request);
     if (isCatalog) {
       const entries = listed.map((endpoint) =>
-        serverCardEntry(endpoint.identifier, serverCardUrl(new URL(endpoint.path, origin).href)),
+        serverCardEntry(endpoint.identifier, serverCardUrl(endpointUrlFor(endpoint))),
       );
       writeDocument(request, response, createAiCatalog({ entries }), AI_CATALOG_MEDIA_TYPE, overrides);
       return true;
     }
     const cardUrl = new URL(pathname, origin).href;
-    const endpoint = listed.find((candidate) => serverCardUrl(new URL(candidate.path, origin).href) === cardUrl);
+    const endpoint = listed.find((candidate) => serverCardUrl(endpointUrlFor(candidate)) === cardUrl);
     if (!endpoint) {
       return false;
     }
-    const endpointUrl = new URL(endpoint.path, origin).href;
+    const endpointUrl = endpointUrlFor(endpoint);
     writeDocument(request, response, await endpoint.card({ endpointUrl, request }), SERVER_CARD_MEDIA_TYPE, overrides);
     return true;
   });
