@@ -7,8 +7,12 @@ import type { CardConnection } from '../card/server-card.ts';
 import type { LanServer, ServerWatchHandlers } from './server-tracker.ts';
 import { type ServerWatch, watchServers } from './watch-servers.ts';
 
+/** What every line this finder logs starts with. */
+const LOG_PREFIX = 'LAN discovery: ';
+
 /** A server on the network that can be connected to. */
 export interface FoundServer extends LanServer {
+  /** How to connect; never null here, since a server without one is not found. */
   connection: CardConnection;
 }
 
@@ -22,13 +26,13 @@ export interface ServerFinderDeps {
    * The port this process advertises, so it never finds itself under another name either: a host announced from
    * this machine on this port is skipped. Null when it advertises none.
    *
-   * @defaultValue only the instance name is checked
+   * @defaultValue `() => null`
    */
   ownPort?: () => number | null;
   /**
    * Whether a server may be offered, such as a router leaving out other routers.
    *
-   * @defaultValue every server is
+   * @defaultValue `() => true`
    */
   isOffered?: (server: FoundServer) => boolean;
   /** Told about each offered server as it appears, changes or moves to another address. */
@@ -94,8 +98,8 @@ export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
     const hasOwnName = server.host.name === deps.ownInstanceName();
     const isOnOwnPort = ownPort !== null && isOwnService(server.host, ownPort);
     const isSelf = hasOwnName || isOnOwnPort;
-    const isFindable = isSelf === false && isConnectable(server) && isOffered(server);
-    if (isFindable === false) {
+    const shouldDrop = isSelf || isConnectable(server) === false || isOffered(server) === false;
+    if (shouldDrop) {
       // A known server whose card changed may have stopped being one to offer.
       found.delete(server.key);
       return;
@@ -106,16 +110,18 @@ export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
 
   const handlersFor = ({ signal }: AbortController): ServerWatchHandlers => ({
     onUp: (server) => {
-      if (signal.aborted === false) {
+      const isCurrent = signal.aborted === false;
+      if (isCurrent) {
         serverUp(server);
       }
     },
     onDown: (server) => {
-      if (signal.aborted === false) {
+      const isCurrent = signal.aborted === false;
+      if (isCurrent) {
         found.delete(server.key);
       }
     },
-    onError: (error) => deps.log(`LAN discovery: ${error.message}`),
+    onError: (error) => deps.log(`${LOG_PREFIX}${error.message}`),
   });
 
   const stop = async (): Promise<void> => {
@@ -127,7 +133,7 @@ export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
     reports.abort();
     found.clear();
     await watch.stop();
-    deps.log('LAN discovery: stopped watching for MCP servers');
+    deps.log(`${LOG_PREFIX}stopped watching for MCP servers`);
   };
 
   const start = async (): Promise<void> => {
@@ -135,16 +141,17 @@ export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
     try {
       const watch = await startWatch(handlersFor(reports));
       running = { watch, reports };
-      deps.log('LAN discovery: watching for MCP servers');
+      deps.log(`${LOG_PREFIX}watching for MCP servers`);
     } catch (error) {
       reports.abort();
       found.clear();
-      deps.log(`LAN discovery: could not watch: ${error instanceof Error ? error.message : String(error)}`);
+      deps.log(`${LOG_PREFIX}could not watch: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
 
   const apply = async (): Promise<void> => {
-    if (deps.isWanted() === false) {
+    const isUnwanted = deps.isWanted() === false;
+    if (isUnwanted) {
       await stop();
       return;
     }

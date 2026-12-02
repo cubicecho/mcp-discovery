@@ -7,6 +7,7 @@
 
 import { parseDocument } from '@cubicecho/discovery-core';
 import { z } from 'zod';
+import { withoutTrailingSlashes } from './same-endpoint.ts';
 
 /** The `$schema` every v1 Server Card carries. */
 export const SERVER_CARD_SCHEMA_URL = 'https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json';
@@ -38,11 +39,15 @@ const VERSION_RANGE_PATTERN = /^[\^~<>=]|(^|\.)[xX*](\.|$)/;
 export const inputSchema = z.looseObject({
   /** Shown to the user when asking for the value. */
   description: z.string().optional(),
+  /** The client must have a value before it connects. */
   isRequired: z.boolean().optional(),
   /** The value is a secret (a token, a password) and is handled as one. */
   isSecret: z.boolean().optional(),
+  /** What kind of value it is, so a client can ask for it the right way. */
   format: z.enum(['string', 'number', 'boolean', 'filepath']).optional(),
+  /** The value used when the user gives none. */
   default: z.string().optional(),
+  /** Example text a client shows in the empty field. */
   placeholder: z.string().optional(),
   /** A fixed value the user does not configure; `{variables}` in it are substituted. */
   value: z.string().optional(),
@@ -63,6 +68,7 @@ export const remoteSchema = z.looseObject({
   type: z.enum([TRANSPORT_STREAMABLE_HTTP, TRANSPORT_SSE]),
   /** The endpoint, possibly templated with `{variables}`. */
   url: z.string().regex(REMOTE_URL_PATTERN, 'Must start with http://, https:// or a {variable}'),
+  /** Headers a client sends with every request to this endpoint. */
   headers: z.array(keyValueInputSchema).optional(),
   /** Values for the `{variables}` in `url`. */
   variables: z.record(z.string(), inputSchema).optional(),
@@ -112,6 +118,7 @@ export const serverCardSchema = z.looseObject({
   websiteUrl: z.url().optional(),
   repository: repositorySchema.optional(),
   icons: z.array(iconSchema).optional(),
+  /** The HTTP endpoints the server can be reached at. */
   remotes: z.array(remoteSchema).optional(),
   /** Vendor metadata under reverse-DNS keys. Never capabilities. */
   _meta: z.record(z.string(), z.unknown()).optional(),
@@ -163,7 +170,7 @@ export function createServerCard(fields: ServerCardFields): ServerCard {
  */
 export function serverCardUrl(streamableHttpUrl: string): string {
   const url = new URL(streamableHttpUrl);
-  url.pathname = `${url.pathname.replace(/\/+$/, '')}${SERVER_CARD_PATH}`;
+  url.pathname = `${withoutTrailingSlashes(url.pathname)}${SERVER_CARD_PATH}`;
   url.search = '';
   url.hash = '';
   return url.href;
@@ -186,13 +193,17 @@ export interface CardConnection {
 export function cardConnection(card: ServerCard): CardConnection | null {
   const remote = card.remotes?.find((candidate) => {
     const isStreamable = candidate.type === TRANSPORT_STREAMABLE_HTTP;
-    return isStreamable && candidate.url.includes('{') === false;
+    const isTemplated = candidate.url.includes('{');
+    return isStreamable && isTemplated === false;
   });
   if (!remote) {
     return null;
   }
   const requiredHeaders = (remote.headers ?? [])
-    .filter((header) => header.isRequired === true && header.value === undefined && header.default === undefined)
+    .filter((header) => {
+      const hasValue = header.value !== undefined || header.default !== undefined;
+      return header.isRequired && hasValue === false;
+    })
     .map((header) => header.name);
   return { url: remote.url, requiredHeaders };
 }

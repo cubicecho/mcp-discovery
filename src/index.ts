@@ -1,14 +1,11 @@
 /**
  * Advertise and discover MCP servers.
  *
- * A server describes itself with an MCP Server Card (SEP-2127) and a host lists its cards in an AI
- * Catalog at `/.well-known/ai-catalog.json`. This package builds and validates both, serves them with
- * the CORS and caching headers the spec asks for, and on the client side fetches a host's catalog and
- * every card in it, bounded in time and size. LAN advertising and browsing over mDNS is the separate
+ * A server describes itself with an MCP Server Card (SEP-2127), and a host lists its cards in an AI Catalog
+ * at `/.well-known/ai-catalog.json`. This package builds, validates and serves both, and fetches them from a
+ * client, bounded in time and size. Serving, fetching and the errors come from `@cubicecho/discovery-core` and
+ * are re-exported, so an app that also uses graphql-mdns-discovery sees the same classes; mDNS is the separate
  * `@cubicecho/mcp-discovery/mdns` export.
- *
- * Serving, fetching and the errors come from `@cubicecho/discovery-core`, which graphql-mdns-discovery also
- * builds on; they are re-exported here, so an app that uses both packages sees the same classes.
  */
 
 export {

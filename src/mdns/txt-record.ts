@@ -61,7 +61,7 @@ export function buildTxtRecord(record: McpTxtRecord): Record<string, string> {
  * Reads a TXT record from the network, falling back to defaults for missing or unsafe values.
  *
  * @param txt - The decoded record, or undefined when the service had none.
- * @returns Where the endpoint and catalog are; `/mcp` and the well-known catalog when unstated.
+ * @returns Where the endpoint and catalog are; `DEFAULT_ENDPOINT_PATH` and `AI_CATALOG_WELL_KNOWN_PATH` when unstated.
  */
 export function parseTxtRecord(txt: Readonly<Record<string, unknown>> | undefined): McpTxtRecord {
   return {

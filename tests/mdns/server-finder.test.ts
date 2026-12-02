@@ -2,21 +2,22 @@ import { describe, expect, it, vi } from 'vitest';
 import { cardConnection } from '../../src/card/server-card.ts';
 import { createServerFinder, type ServerFinderDeps } from '../../src/mdns/server-finder.ts';
 import type { LanServer, ServerWatchHandlers } from '../../src/mdns/server-tracker.ts';
-import { sampleCard } from '../helpers.ts';
+import { mcpHost, sampleCard } from '../helpers.ts';
 
 const OWN_NAME = 'MCP Router on nas';
 
-/** A found server on a host of the given name. */
+/**
+ * A found server on a host of the given name.
+ *
+ * @param hostName - The host's instance name.
+ * @param [overrides] - Fields to replace.
+ * @returns The server, connectable through the sample card's remote.
+ */
 function lanServer(hostName: string, overrides: Partial<LanServer> = {}): LanServer {
   const card = sampleCard();
   return {
     key: `${hostName}/${card.name}`,
-    host: {
-      name: hostName,
-      origin: 'http://192.168.1.5:3000',
-      endpointUrl: 'http://192.168.1.5:3000/mcp',
-      catalogUrl: 'http://192.168.1.5:3000/.well-known/ai-catalog.json',
-    } as LanServer['host'],
+    host: mcpHost(hostName, '192.168.1.5'),
     card,
     cardUrl: null,
     connection: cardConnection(card),
@@ -24,7 +25,12 @@ function lanServer(hostName: string, overrides: Partial<LanServer> = {}): LanSer
   };
 }
 
-/** A finder over a fake watcher, with the setting and the network under the test's control. */
+/**
+ * A finder over a fake watcher, with the setting and the network under the test's control.
+ *
+ * @param [overrides] - Dependencies to replace.
+ * @returns The finder, the setting, the handlers each watch was given, and the fakes.
+ */
 function setup(overrides: Partial<ServerFinderDeps> = {}) {
   const setting = { on: true };
   const stop = vi.fn(async () => undefined);
@@ -88,16 +94,10 @@ describe('createServerFinder', () => {
   it('skips a host this machine announces on its own port, whatever its name', async () => {
     const { finder, network } = setup({ ownPort: () => 3000 });
     await finder.sync();
-    const ownHost = (port: number) =>
-      ({
-        ...lanServer('Renamed Router').host,
-        host: 'elsewhere.local',
-        addresses: ['127.0.0.1'],
-        port,
-      }) as LanServer['host'];
-    network[0]?.onUp?.(lanServer('Renamed Router', { host: ownHost(3000) }));
+    const loopback = '127.0.0.1';
+    network[0]?.onUp?.(lanServer('Renamed Router', { host: mcpHost('Renamed Router', loopback, 3000) }));
     network[0]?.onUp?.(
-      lanServer('Skills on this machine', { host: { ...ownHost(8080), name: 'Skills on this machine' } }),
+      lanServer('Skills on this machine', { host: mcpHost('Skills on this machine', loopback, 8080) }),
     );
     expect(finder.servers().map(({ host }) => host.name)).toEqual(['Skills on this machine']);
   });

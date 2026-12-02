@@ -44,7 +44,9 @@ export const hostInfoSchema = z.looseObject({
   displayName: z.string().min(1),
   /** A verifiable id for the host: a DID or a domain. */
   identifier: z.string().optional(),
+  /** Where the host documents what it offers. */
   documentationUrl: z.string().optional(),
+  /** The host's logo, for a client to show. */
   logoUrl: z.string().optional(),
 });
 
@@ -68,9 +70,16 @@ export const catalogEntrySchema = z
     /** RFC 3339 timestamp of the entry's last change. */
     updatedAt: z.string().optional(),
   })
-  .refine((entry) => (entry.url === undefined) !== (entry.data === undefined), {
-    message: 'An entry carries exactly one of `url` or `data`',
-  });
+  .refine(
+    (entry) => {
+      const hasUrl = entry.url !== undefined;
+      const hasData = entry.data !== undefined;
+      return hasUrl !== hasData;
+    },
+    {
+      message: 'An entry carries exactly one of `url` or `data`',
+    },
+  );
 
 /** An AI Catalog. Unknown fields are kept, as the spec asks of readers. */
 export const aiCatalogSchema = z.looseObject({
@@ -154,7 +163,11 @@ export function inlineServerCardEntry(identifier: string, card: ServerCard): Ser
  * @throws If either part is empty or contains a colon, which would shift the URN's segments.
  */
 export function airIdentifier(publisher: string, name: string): string {
-  const isMalformed = [publisher, name].some((part) => part === '' || part.includes(':'));
+  const isMalformed = [publisher, name].some((part) => {
+    const isEmpty = part === '';
+    const hasColon = part.includes(':');
+    return isEmpty || hasColon;
+  });
   if (isMalformed) {
     throw new Error(`A urn:air publisher and name are non-empty and colon-free; got "${publisher}" and "${name}"`);
   }
@@ -181,6 +194,19 @@ export function serverCardEntries(catalog: AiCatalog): ServerCardEntry[] {
  */
 export function parseInlineServerCard(entry: ServerCardEntry, source: string): ServerCard {
   return parseServerCard(entry.data, `${source} (entry ${entry.identifier})`);
+}
+
+/**
+ * Where an entry's artifact is fetched from, made absolute against the catalog's URL.
+ *
+ * @param entry - A catalog entry.
+ * @param catalogUrl - The catalog's URL; a relative entry URL resolves against it.
+ * @returns The absolute URL, or null when the entry carries its artifact inline or its URL does not parse.
+ */
+export function resolveEntryUrl(entry: CatalogEntry, catalogUrl: string): string | null {
+  const { url } = entry;
+  const isResolvable = url !== undefined && URL.canParse(url, catalogUrl);
+  return isResolvable ? new URL(url, catalogUrl).href : null;
 }
 
 /**

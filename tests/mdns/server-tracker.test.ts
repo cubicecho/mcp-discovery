@@ -3,22 +3,23 @@ import { describe, expect, it } from 'vitest';
 import type { ServerCard } from '../../src/card/server-card.ts';
 import { createAiCatalog, serverCardEntry } from '../../src/catalog/ai-catalog.ts';
 import type { Discovery } from '../../src/client/discover.ts';
-import { type McpHost, toMcpHost } from '../../src/mdns/browse.ts';
+import { SERVER_CARD_MEDIA_TYPE } from '../../src/core/consts.ts';
 import { createServerTracker, type LanServer } from '../../src/mdns/server-tracker.ts';
-import { sampleCard } from '../helpers.ts';
+import { mcpHost, sampleCard } from '../helpers.ts';
 
-/** A host as `watchHosts` would report it. */
-function host(name: string, address = '192.168.1.20'): McpHost {
-  return toMcpHost({ name, host: `${name}.local`, port: 3000, addresses: [address], txt: {} });
-}
-
-/** A catalog read that found these cards. */
+/**
+ * A catalog read that found these cards, each carried inline.
+ *
+ * @param catalogUrl - Where the catalog was read from.
+ * @param cards - The cards it held.
+ * @returns The read, with no failures.
+ */
 function found(catalogUrl: string, cards: ServerCard[]): Discovery {
   return {
     catalogUrl,
     catalog: createAiCatalog({ entries: [] }),
     servers: cards.map((card) => ({
-      entry: { identifier: card.name, type: 'application/mcp-server-card+json', data: card },
+      entry: { identifier: card.name, type: SERVER_CARD_MEDIA_TYPE, data: card },
       card,
       cardUrl: null,
     })),
@@ -26,7 +27,11 @@ function found(catalogUrl: string, cards: ServerCard[]): Discovery {
   };
 }
 
-/** A tracker over a fake network whose catalogs the test sets, recording every report. */
+/**
+ * A tracker over a fake network whose catalogs the test sets, recording every report.
+ *
+ * @returns The tracker, the catalogs by URL, and the events and errors it reported.
+ */
 function setup() {
   const catalogs = new Map<string, ServerCard[] | Error>();
   const events: string[] = [];
@@ -49,7 +54,7 @@ function setup() {
 }
 
 describe('createServerTracker', () => {
-  const nas = host('nas');
+  const nas = mcpHost('nas');
   const weather = sampleCard('io.github.cubicecho/weather');
   const notes = sampleCard('io.github.cubicecho/notes');
 
@@ -80,7 +85,7 @@ describe('createServerTracker', () => {
 
   it('reports a server again when its host moves to a new address', async () => {
     const { tracker, catalogs, events } = setup();
-    const moved = host('nas', '192.168.1.99');
+    const moved = mcpHost('nas', '192.168.1.99');
     catalogs.set(nas.catalogUrl, [weather]);
     catalogs.set(moved.catalogUrl, [weather]);
     await tracker.hostUp(nas);
@@ -155,7 +160,7 @@ describe('createServerTracker', () => {
     const pending = tracker.hostUp(nas);
     tracker.hostDown(nas);
     await pending;
-    const other = host('other', '192.168.1.30');
+    const other = mcpHost('other', '192.168.1.30');
     catalogs.set(other.catalogUrl, [notes]);
     const late = tracker.hostUp(other);
     tracker.close();

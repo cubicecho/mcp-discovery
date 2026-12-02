@@ -7,6 +7,7 @@ import type { ServerCard } from '../card/server-card.ts';
 import {
   type AiCatalog,
   parseInlineServerCard,
+  resolveEntryUrl,
   type ServerCardEntry,
   serverCardEntries,
 } from '../catalog/ai-catalog.ts';
@@ -60,11 +61,10 @@ async function readEntry(
     if (entry.url === undefined) {
       return { server: { entry, card: parseInlineServerCard(entry, catalogUrl), cardUrl: null } };
     }
-    const isParsable = URL.canParse(entry.url, catalogUrl);
-    if (isParsable === false) {
+    const cardUrl = resolveEntryUrl(entry, catalogUrl);
+    if (cardUrl === null) {
       throw new InvalidDocumentError(`${entry.identifier} has a url that cannot be parsed: ${entry.url}`, catalogUrl);
     }
-    const cardUrl = new URL(entry.url, catalogUrl).href;
     return { server: { entry, card: await fetchServerCard(cardUrl, overrides, options), cardUrl } };
   } catch (error) {
     if (error instanceof DiscoveryError) {
