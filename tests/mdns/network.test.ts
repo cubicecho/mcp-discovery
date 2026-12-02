@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createServerCard } from '../../src/card/server-card.ts';
+import { createServerCard, TRANSPORT_STREAMABLE_HTTP } from '../../src/card/server-card.ts';
 import { airIdentifier } from '../../src/catalog/ai-catalog.ts';
 import { advertise } from '../../src/mdns/advertise.ts';
 import { findHosts, type McpHost, watchHosts } from '../../src/mdns/browse.ts';
@@ -11,7 +11,12 @@ import { startServer } from '../helpers.ts';
 // Real multicast on this machine's network. Hosted CI runners don't reliably route it, so it runs locally only.
 const isCi = process.env.CI === 'true';
 
-/** A promise and the function that settles it. */
+/**
+ * A promise and the function that settles it.
+ *
+ * @typeParam T - What the promise resolves to.
+ * @returns The promise and its `resolve`.
+ */
 function deferred<T>() {
   let resolve: (value: T) => void = () => undefined;
   const promise = new Promise<T>((settle) => {
@@ -62,7 +67,7 @@ describe.skipIf(isCi)('advertise and browse over real mDNS', () => {
             name: 'io.github.cubicecho.test/skills',
             version: '1.0.0',
             description: 'Skills.',
-            remotes: [{ type: 'streamable-http', url: endpointUrl }],
+            remotes: [{ type: TRANSPORT_STREAMABLE_HTTP, url: endpointUrl }],
           }),
       },
     ]);

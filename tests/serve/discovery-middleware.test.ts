@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { cardConnection, createServerCard } from '../../src/card/server-card.ts';
+import { cardConnection, createServerCard, TRANSPORT_STREAMABLE_HTTP } from '../../src/card/server-card.ts';
 import { airIdentifier } from '../../src/catalog/ai-catalog.ts';
 import { discover } from '../../src/client/discover.ts';
 import { type AdvertisedEndpoint, discoveryMiddleware } from '../../src/serve/discovery-middleware.ts';
@@ -12,7 +12,13 @@ afterEach(async () => {
   server = undefined;
 });
 
-/** An endpoint whose card points at the URL the request reached it by, and asks for a token. */
+/**
+ * An endpoint whose card points at the URL the request reached it by, and asks for a token.
+ *
+ * @param path - The endpoint's path.
+ * @param name - The last part of its card's name and of its identifier.
+ * @returns The endpoint.
+ */
 function endpoint(path: string, name: string): AdvertisedEndpoint {
   return {
     path,
@@ -24,7 +30,7 @@ function endpoint(path: string, name: string): AdvertisedEndpoint {
         description: `The ${name} endpoint.`,
         remotes: [
           {
-            type: 'streamable-http',
+            type: TRANSPORT_STREAMABLE_HTTP,
             url: endpointUrl,
             headers: [{ name: 'Authorization', isRequired: true, isSecret: true }],
           },
@@ -33,7 +39,12 @@ function endpoint(path: string, name: string): AdvertisedEndpoint {
   };
 }
 
-/** Starts a server with the middleware in front of a handler that answers 418, so a passed-on request is visible. */
+/**
+ * Starts a server with the middleware in front of a handler that answers 418, so a passed-on request is visible.
+ *
+ * @param endpoints - What the middleware advertises.
+ * @returns The running server.
+ */
 async function serve(endpoints: () => AdvertisedEndpoint[] | Promise<AdvertisedEndpoint[]>): Promise<TestServer> {
   const middleware = discoveryMiddleware(endpoints);
   return startServer(

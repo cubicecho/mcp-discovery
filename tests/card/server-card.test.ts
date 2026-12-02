@@ -9,12 +9,19 @@ import {
   SERVER_CARD_SCHEMA_URL,
   serverCardSchema,
   serverCardUrl,
+  TRANSPORT_SSE,
+  TRANSPORT_STREAMABLE_HTTP,
 } from '../../src/card/server-card.ts';
 
 // Vendored from modelcontextprotocol/ext-server-card at 526201bb, the snapshot SEP-2127 was accepted on.
 const FIXTURES = join(import.meta.dirname, '../fixtures/server-card');
 
-/** Every fixture in one of the folders, as [file, parsed JSON]. */
+/**
+ * Every fixture in one of the folders.
+ *
+ * @param folder - Which fixtures.
+ * @returns Each as [file name, parsed JSON].
+ */
 function fixtures(folder: 'valid' | 'invalid'): [string, unknown][] {
   const dir = join(FIXTURES, folder);
   return readdirSync(dir).map((file) => [file, JSON.parse(readFileSync(join(dir, file), 'utf8'))]);
@@ -48,7 +55,7 @@ describe('createServerCard', () => {
     ['a caret range', { version: '^1.2.3' }],
     ['an x range', { version: '1.x' }],
     ['a star range', { version: '1.*' }],
-    ['a remote URL that is not http', { remotes: [{ type: 'streamable-http', url: 'ftp://host/mcp' }] }],
+    ['a remote URL that is not http', { remotes: [{ type: TRANSPORT_STREAMABLE_HTTP, url: 'ftp://host/mcp' }] }],
   ] as const)('rejects %s', (_label, change) => {
     expect(() => createServerCard({ ...fields, ...change })).toThrow(InvalidDocumentError);
   });
@@ -57,7 +64,7 @@ describe('createServerCard', () => {
     const card = createServerCard({
       ...fields,
       version: '2.1.0-alpha',
-      remotes: [{ type: 'streamable-http', url: '{base}/mcp', variables: { base: { isRequired: true } } }],
+      remotes: [{ type: TRANSPORT_STREAMABLE_HTTP, url: '{base}/mcp', variables: { base: { isRequired: true } } }],
     });
     expect(card.remotes?.[0]?.url).toBe('{base}/mcp');
   });
@@ -89,10 +96,10 @@ describe('cardConnection', () => {
     const card = createServerCard({
       ...base,
       remotes: [
-        { type: 'sse', url: 'https://example.com/sse' },
-        { type: 'streamable-http', url: '{base}/mcp' },
+        { type: TRANSPORT_SSE, url: 'https://example.com/sse' },
+        { type: TRANSPORT_STREAMABLE_HTTP, url: '{base}/mcp' },
         {
-          type: 'streamable-http',
+          type: TRANSPORT_STREAMABLE_HTTP,
           url: 'https://example.com/mcp',
           headers: [
             { name: 'Authorization', isRequired: true, isSecret: true },
@@ -108,7 +115,7 @@ describe('cardConnection', () => {
   it('is null when no remote can be used as it stands', () => {
     expect(cardConnection(createServerCard(base))).toBeNull();
     expect(
-      cardConnection(createServerCard({ ...base, remotes: [{ type: 'sse', url: 'https://x.com/sse' }] })),
+      cardConnection(createServerCard({ ...base, remotes: [{ type: TRANSPORT_SSE, url: 'https://x.com/sse' }] })),
     ).toBeNull();
   });
 });

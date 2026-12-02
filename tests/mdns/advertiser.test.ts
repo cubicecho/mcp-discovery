@@ -2,7 +2,11 @@ import type { Advertisement } from '@cubicecho/discovery-core/mdns';
 import { describe, expect, it, vi } from 'vitest';
 import { createAdvertiser } from '../../src/mdns/advertiser.ts';
 
-/** An advertiser over a fake announcer, with the setting under the test's control. */
+/**
+ * An advertiser over a fake announcer, with the setting under the test's control.
+ *
+ * @returns The advertiser, the setting, and the fakes.
+ */
 function setup() {
   const setting = { on: false, port: 3000 };
   const stop = vi.fn(async () => undefined);
