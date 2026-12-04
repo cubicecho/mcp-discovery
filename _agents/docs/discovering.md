@@ -34,17 +34,16 @@ A server that doesn't take `server/discover`, answering with a JSON-RPC error or
 
 ## Servers that want credentials
 
-An endpoint that wants a key before it answers says 401 or 403. That rejects with a `DocumentFetchError` whose `status` is that code. Pass the header in the third argument once a person has supplied it:
+An endpoint that wants a key before it answers says 401 or 403. That rejects with a `DocumentFetchError` whose `status` is that code, which `isCredentialsRefusal` tells apart from any other failure. Pass the header in the third argument once a person has supplied it:
 
 ```ts
-import { DocumentFetchError, discoverServer } from '@cubicecho/mcp-discovery';
+import { discoverServer, isCredentialsRefusal } from '@cubicecho/mcp-discovery';
 
 const url = 'http://nas.local:3000/mcp';
 try {
   await discoverServer(url);
 } catch (error) {
-  const wantsKey = error instanceof DocumentFetchError && (error.status === 401 || error.status === 403);
-  if (wantsKey) {
+  if (isCredentialsRefusal(error)) {
     const server = await discoverServer(url, {}, { headers: { 'X-Api-Key': process.env.SKILLS_KEY ?? '' } });
     console.log(server.serverInfo.name);
   }
@@ -52,6 +51,16 @@ try {
 ```
 
 The header names an endpoint needs come from its mDNS record ([`requiredHeaders`](mdns.md#the-txt-record)). A server should let `server/discover` through without a key, since a client must learn what it is before it has one.
+
+## Is it one you already have?
+
+`isSameEndpoint(left, right)` says whether two URLs are the same endpoint however they were written: a trailing slash, a fragment, a default port or the host's case. Use it to match a found server against one a person added by hand.
+
+```ts
+import { isSameEndpoint } from '@cubicecho/mcp-discovery';
+
+isSameEndpoint('http://NAS:80/mcp/', 'http://nas/mcp'); // true
+```
 
 ## Extensions
 

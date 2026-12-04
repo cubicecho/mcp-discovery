@@ -1,6 +1,11 @@
 import { DocumentFetchError, InvalidDocumentError } from '@cubicecho/discovery-core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DiscoveryMethod, discoverServer, serverExtensions } from '../../src/client/discover-server.ts';
+import {
+  DiscoveryMethod,
+  discoverServer,
+  isCredentialsRefusal,
+  serverExtensions,
+} from '../../src/client/discover-server.ts';
 import { startMcpServer } from '../helpers.ts';
 
 const DISCOVER_RESULT = {
@@ -106,5 +111,15 @@ describe('serverExtensions', () => {
     const found = await discoverServer(server.url);
     expect(serverExtensions(found)).toEqual({ 'io.github.cubicecho/artifacts': { store: { urls: ['https'] } } });
     expect(serverExtensions({ ...found, capabilities: {} })).toEqual({});
+  });
+});
+
+describe('isCredentialsRefusal', () => {
+  it('is true for a 401 or 403, and false for anything else', async () => {
+    server = await startMcpServer({ 'server/discover': { status: 403 } });
+    const refusal = await discoverServer(server.url).catch((error: unknown) => error);
+    expect(isCredentialsRefusal(refusal)).toBe(true);
+    expect(isCredentialsRefusal(new DocumentFetchError('down', server.url, 503))).toBe(false);
+    expect(isCredentialsRefusal(new Error('x'))).toBe(false);
   });
 });

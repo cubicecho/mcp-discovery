@@ -23,8 +23,10 @@ export {
   discoverServer,
   type Implementation,
   implementationSchema,
+  isCredentialsRefusal,
   type ServerCapabilities,
   serverCapabilitiesSchema,
   serverExtensions,
 } from './client/discover-server.ts';
+export { isSameEndpoint } from './client/same-endpoint.ts';
 export { DISCOVER_PROTOCOL_VERSION, INITIALIZE_PROTOCOL_VERSION } from './core/consts.ts';

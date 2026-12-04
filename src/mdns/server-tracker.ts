@@ -4,19 +4,15 @@
  * Kept apart from mDNS so it can be driven, and tested, by anything that reports endpoints.
  */
 
-import { DocumentFetchError, type MdnsSettings } from '@cubicecho/discovery-core';
+import type { MdnsSettings } from '@cubicecho/discovery-core';
 import {
   createEntryTracker,
   type EntrySource,
   type EntryWatchHandlers,
   type HostRead,
 } from '@cubicecho/discovery-core/mdns';
-import type { DiscoveredServer } from '../client/discover-server.ts';
-import { HTTP_FORBIDDEN, HTTP_UNAUTHORIZED } from '../core/consts.ts';
+import { type DiscoveredServer, isCredentialsRefusal } from '../client/discover-server.ts';
 import type { McpEndpoint } from './browse.ts';
-
-/** HTTP statuses with which an endpoint says it wants credentials before it says what it is. */
-const CREDENTIALS_STATUSES: ReadonlySet<number> = new Set([HTTP_UNAUTHORIZED, HTTP_FORBIDDEN]);
 
 /** How to connect to a server. */
 export interface ServerConnection {
@@ -72,16 +68,6 @@ function lanServer(endpoint: McpEndpoint, discovered: DiscoveredServer | null): 
     discovered,
     connection: { url: endpoint.url, requiredHeaders: endpoint.txt.requiredHeaders },
   };
-}
-
-/**
- * Whether an error is an endpoint asking for credentials.
- *
- * @param error - What asking it threw.
- * @returns True for a 401 or 403.
- */
-function isCredentialsRefusal(error: unknown): boolean {
-  return error instanceof DocumentFetchError && CREDENTIALS_STATUSES.has(error.status ?? 0);
 }
 
 /**
