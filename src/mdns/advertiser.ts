@@ -4,6 +4,7 @@
 
 import type { Advertisement } from '@cubicecho/discovery-core/mdns';
 import { type AdvertiseOptions, advertise } from './advertise.ts';
+import { DEFAULT_ENDPOINT_PATH } from './txt-record.ts';
 
 /** What every line the advertiser logs starts with. */
 const LOG_PREFIX = 'LAN discovery: ';
@@ -37,13 +38,24 @@ export interface Advertiser {
 
 /** An announcement that is out, and what it announced. */
 interface Running {
-  /** Its options as JSON, to tell when the endpoint changed. */
+  /** What it announced, to tell when the endpoint changed (`fingerprintOf`). */
   fingerprint: string;
   advertisement: Advertisement;
 }
 
 /**
- * What a failed start says, for the log.
+ * What an endpoint announces, the same however its options were written, to tell when it changed.
+ *
+ * @param endpoint - Its options.
+ * @returns The fields that go into the announcement, defaults filled in, as JSON.
+ */
+function fingerprintOf(endpoint: AdvertiseOptions): string {
+  const { port, path = DEFAULT_ENDPOINT_PATH, tls = false, requiredHeaders = [], host = null } = endpoint;
+  return JSON.stringify([port, path, tls, [...requiredHeaders].sort(), host]);
+}
+
+/**
+ * What a failed start or stop says, for the log.
  *
  * @param error - What starting threw.
  * @returns Its message.
@@ -74,15 +86,19 @@ export function createAdvertiser(deps: AdvertiserDeps): Advertiser {
       return;
     }
     running.delete(name);
-    await current.advertisement.stop();
-    deps.log(`${LOG_PREFIX}stopped advertising "${name}"`);
+    try {
+      await current.advertisement.stop();
+      deps.log(`${LOG_PREFIX}stopped advertising "${name}"`);
+    } catch (error) {
+      deps.log(`${LOG_PREFIX}could not stop advertising "${name}": ${messageOf(error)}`);
+    }
   };
 
   const startOne = async (options: AdvertiseOptions, fingerprint: string): Promise<void> => {
     try {
       const advertisement = await start({
-        onError: (error) => deps.log(`${LOG_PREFIX}${error.message}`),
         ...options,
+        onError: options.onError ?? ((error) => deps.log(`${LOG_PREFIX}${error.message}`)),
       });
       running.set(options.name, { fingerprint, advertisement });
       deps.log(`${LOG_PREFIX}advertising "${options.name}" on port ${options.port}`);
@@ -91,13 +107,29 @@ export function createAdvertiser(deps: AdvertiserDeps): Advertiser {
     }
   };
 
+  /** The endpoints wanted now, one per name: a repeated name keeps its first endpoint, and the rest are logged. */
+  const wantedByName = (): Map<string, AdvertiseOptions> => {
+    const byName = new Map<string, AdvertiseOptions>();
+    const endpoints = deps.isWanted() ? deps.endpoints() : [];
+    for (const endpoint of endpoints) {
+      if (byName.has(endpoint.name)) {
+        deps.log(`${LOG_PREFIX}"${endpoint.name}" is listed twice; advertising the first`);
+        continue;
+      }
+      byName.set(endpoint.name, endpoint);
+    }
+    return byName;
+  };
+
   const apply = async (): Promise<void> => {
-    const wanted = deps.isWanted() ? deps.endpoints() : [];
-    const fingerprints = new Map(wanted.map((endpoint) => [endpoint.name, JSON.stringify(endpoint)]));
-    const stale = [...running].filter(([name, { fingerprint }]) => fingerprints.get(name) !== fingerprint);
+    const wanted = wantedByName();
+    const stale = [...running].filter(([name, { fingerprint }]) => {
+      const endpoint = wanted.get(name);
+      return endpoint === undefined || fingerprintOf(endpoint) !== fingerprint;
+    });
     await Promise.all(stale.map(([name]) => stopOne(name)));
-    const missing = wanted.filter((endpoint) => running.has(endpoint.name) === false);
-    await Promise.all(missing.map((endpoint) => startOne(endpoint, fingerprints.get(endpoint.name) ?? '')));
+    const missing = [...wanted.values()].filter((endpoint) => running.has(endpoint.name) === false);
+    await Promise.all(missing.map((endpoint) => startOne(endpoint, fingerprintOf(endpoint))));
   };
 
   const stopAll = async (): Promise<void> => {

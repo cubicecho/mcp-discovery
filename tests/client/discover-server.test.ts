@@ -90,6 +90,24 @@ describe('discoverServer', () => {
     expect(ending?.headers['mcp-session-id']).toBe('s-1');
   });
 
+  it('ends the session with the version the server agreed', async () => {
+    server = await startMcpServer({
+      initialize: {
+        result: { ...INITIALIZE_RESULT, protocolVersion: '2025-06-18' },
+        headers: { 'Mcp-Session-Id': 's' },
+      },
+    });
+    await discoverServer(server.url);
+    expect(server.seen[2]?.headers['mcp-protocol-version']).toBe('2025-06-18');
+  });
+
+  it('skips a request from the server that carries the same id as the call', async () => {
+    const ping = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' });
+    const answer = JSON.stringify({ jsonrpc: '2.0', id: 1, result: DISCOVER_RESULT });
+    server = await startMcpServer({ 'server/discover': { raw: `data: ${ping}\n\ndata: ${answer}\n\n` } });
+    await expect(discoverServer(server.url)).resolves.toMatchObject({ serverInfo: { name: 'skills' } });
+  });
+
   it('says when the endpoint wants credentials', async () => {
     server = await startMcpServer({ 'server/discover': { status: 401 } });
     await expect(discoverServer(server.url)).rejects.toMatchObject({ name: DocumentFetchError.name, status: 401 });

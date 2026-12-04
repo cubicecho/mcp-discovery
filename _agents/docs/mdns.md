@@ -38,7 +38,7 @@ server.listen(port, '0.0.0.0', async () => {
 });
 ```
 
-- `name` is the instance name, unique on the network. A watcher keys each server on it. It must fit in one DNS label, 63 bytes of UTF-8, or `advertise` throws; `fitInstanceName(name)` shortens a longer one to its start, `~` and a short hash.
+- `name` is the instance name, unique on the network. A watcher keys each server on it. It must fit in one DNS label, 63 bytes of UTF-8, with no `.` (bonjour-service would announce it as `-`), or `advertise` throws. `fitInstanceName(name)`, from discovery-core, turns dots into `-` and shortens a longer name to its start, `~` and a short hash; compare what a watch finds with the fitted name.
 - `path` defaults to `/mcp` and must start with a single `/`. Set `tls: true` on an HTTPS server.
 - `requiredHeaders` names the headers a client must send, never their values: the announcement is public. A name that isn't a valid HTTP header name throws.
 - `advertise` rejects with `AdvertiseError` when the announcement doesn't go out in time, most often because the name is taken. Socket errors after that go to `onError`, or to process warnings when it is unset.

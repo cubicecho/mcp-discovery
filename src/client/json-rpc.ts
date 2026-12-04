@@ -78,7 +78,12 @@ function readAnswer(url: string, text: string, isStream: boolean): Response {
   const messages = isStream ? eventData(text).map(parseOrUndefined) : [parseOrUndefined(text)];
   for (const message of messages) {
     const parsed = responseSchema.safeParse(message);
-    const isAnswer = parsed.success && (parsed.data.id === CALL_ID || parsed.data.id === null);
+    // A server's own request (a ping, say) can carry the same id; an answer has a result or an error, and no method.
+    const isAnswer =
+      parsed.success &&
+      'method' in parsed.data === false &&
+      ('result' in parsed.data || 'error' in parsed.data) &&
+      (parsed.data.id === CALL_ID || parsed.data.id === null);
     if (isAnswer) {
       return parsed.data;
     }

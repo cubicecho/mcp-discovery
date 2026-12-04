@@ -115,3 +115,60 @@ describe('createAdvertiser', () => {
     expect(stopped).toHaveLength(2);
   });
 });
+
+describe('createAdvertiser, when the host gets things wrong', () => {
+  it('announces a repeated name once, and stops it on close', async () => {
+    const stopped: number[] = [];
+    const start = vi.fn(
+      async (options: AdvertiseOptions): Promise<Advertisement> => ({
+        stop: async () => {
+          stopped.push(options.port);
+        },
+      }),
+    );
+    const log = vi.fn();
+    const advertiser = createAdvertiser({
+      isWanted: () => true,
+      endpoints: () => [
+        { name: 'A', port: 1 },
+        { name: 'A', port: 2 },
+      ],
+      log,
+      start,
+    });
+    await advertiser.sync();
+    await advertiser.sync();
+    await advertiser.close();
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(stopped).toEqual([1]);
+    expect(log).toHaveBeenCalledWith('LAN discovery: "A" is listed twice; advertising the first');
+  });
+
+  it('logs a stop that fails, and still starts what changed', async () => {
+    const endpoints: AdvertiseOptions[] = [{ name: 'A', port: 1 }];
+    const start = vi.fn(
+      async (): Promise<Advertisement> => ({
+        stop: async () => {
+          throw new Error('socket closed');
+        },
+      }),
+    );
+    const log = vi.fn();
+    const advertiser = createAdvertiser({ isWanted: () => true, endpoints: () => endpoints, log, start });
+    await advertiser.sync();
+    endpoints[0] = { name: 'A', port: 2 };
+    await expect(advertiser.sync()).resolves.toBeUndefined();
+    expect(log).toHaveBeenCalledWith('LAN discovery: could not stop advertising "A": socket closed');
+    expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ port: 2 }));
+  });
+
+  it('does not restart an endpoint whose options only changed order', async () => {
+    let endpoint: AdvertiseOptions = { name: 'A', port: 1, requiredHeaders: ['X-A', 'X-B'] };
+    const start = vi.fn(async (): Promise<Advertisement> => ({ stop: async () => undefined }));
+    const advertiser = createAdvertiser({ isWanted: () => true, endpoints: () => [endpoint], log: vi.fn(), start });
+    await advertiser.sync();
+    endpoint = { requiredHeaders: ['X-B', 'X-A'], port: 1, name: 'A', path: '/mcp' };
+    await advertiser.sync();
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+});

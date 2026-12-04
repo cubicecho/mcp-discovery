@@ -152,11 +152,24 @@ async function askDiscover(
 }
 
 /**
+ * The protocol version an `initialize` answer agreed, for the requests that follow it.
+ *
+ * @param result - The answer's result, not yet validated.
+ * @returns Its `protocolVersion`, or the version offered when it has none.
+ */
+function agreedVersion(result: unknown): string {
+  const isObject = typeof result === 'object' && result !== null;
+  const version = isObject && 'protocolVersion' in result ? result.protocolVersion : undefined;
+  return typeof version === 'string' ? version : INITIALIZE_PROTOCOL_VERSION;
+}
+
+/**
  * Ends the session an `initialize` opened, so a stateful server can free it. A failure is ignored: the server
  * drops idle sessions on its own.
  *
  * @param url - The endpoint.
  * @param sessionId - The session to end.
+ * @param protocolVersion - The version the session agreed, which a server checks on every later request.
  * @param overrides - Fetch settings.
  * @param options - Headers, signal and fetch.
  * @returns When the request has finished, whatever its outcome.
@@ -164,13 +177,14 @@ async function askDiscover(
 async function endSession(
   url: string,
   sessionId: string,
+  protocolVersion: string,
   overrides: Partial<FetchSettings>,
   options: DiscoverOptions,
 ): Promise<void> {
   const headers = {
     ...options.headers,
     [SESSION_ID_HEADER]: sessionId,
-    [PROTOCOL_VERSION_HEADER]: INITIALIZE_PROTOCOL_VERSION,
+    [PROTOCOL_VERSION_HEADER]: protocolVersion,
   };
   try {
     await fetchText(url, MCP_ACCEPT, overrides, { ...options, method: 'DELETE', headers });
@@ -203,7 +217,7 @@ async function askInitialize(
   const answer = await callMethod(url, DiscoveryMethod.Initialize, params, overrides, options);
   const sessionId = answer.headers.get(SESSION_ID_HEADER);
   if (sessionId !== null) {
-    await endSession(url, sessionId, overrides, options);
+    await endSession(url, sessionId, agreedVersion(answer.result), overrides, options);
   }
   if (answer.error !== null) {
     throw new InvalidDocumentError(`${url} refused initialize: ${answer.error.message}`, url);

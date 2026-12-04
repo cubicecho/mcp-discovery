@@ -3,8 +3,7 @@
  */
 
 import type { MdnsSettings } from '@cubicecho/discovery-core';
-import { type Advertisement, advertiseService } from '@cubicecho/discovery-core/mdns';
-import { assertInstanceName } from './instance-name.ts';
+import { type Advertisement, advertiseService, assertInstanceName } from '@cubicecho/discovery-core/mdns';
 import { buildTxtRecord, DEFAULT_ENDPOINT_PATH, MCP_SERVICE_TYPE } from './txt-record.ts';
 
 /** What to advertise. */

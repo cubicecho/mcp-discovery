@@ -91,7 +91,8 @@ export interface SeenRequest {
 export type FakeAnswer =
   | { result: unknown; sse?: boolean; headers?: Record<string, string> }
   | { error: { code: number; message: string } }
-  | { status: number };
+  | { status: number }
+  | { raw: string };
 
 /**
  * Starts a fake streamable-HTTP MCP endpoint that answers each JSON-RPC method as told and records requests.
@@ -115,6 +116,11 @@ export async function startMcpServer(answers: Readonly<Record<string, FakeAnswer
       return;
     }
     const answer = answers[body.method ?? ''] ?? { error: { code: -32601, message: 'Method not found' } };
+    if ('raw' in answer) {
+      response.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      response.end(answer.raw);
+      return;
+    }
     if ('status' in answer) {
       response.writeHead(answer.status);
       response.end();

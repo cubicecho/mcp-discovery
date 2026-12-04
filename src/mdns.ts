@@ -8,7 +8,13 @@
  */
 
 export { MDNS_DEFAULTS, type MdnsSettings } from '@cubicecho/discovery-core';
-export { AdvertiseError, type Advertisement, type FoundService } from '@cubicecho/discovery-core/mdns';
+export {
+  AdvertiseError,
+  type Advertisement,
+  assertInstanceName,
+  type FoundService,
+  fitInstanceName,
+} from '@cubicecho/discovery-core/mdns';
 export { type AdvertiseOptions, advertise } from './mdns/advertise.ts';
 export { type Advertiser, type AdvertiserDeps, createAdvertiser } from './mdns/advertiser.ts';
 export {
@@ -20,7 +26,6 @@ export {
   toMcpEndpoint,
   watchEndpoints,
 } from './mdns/browse.ts';
-export { assertInstanceName, fitInstanceName } from './mdns/instance-name.ts';
 export { createServerFinder, type ServerFinder, type ServerFinderDeps } from './mdns/server-finder.ts';
 export {
   createServerTracker,
