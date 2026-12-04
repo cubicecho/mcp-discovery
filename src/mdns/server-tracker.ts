@@ -1,41 +1,52 @@
 /**
- * Turning hosts that come and go into MCP servers that come and go, by reading each host's AI Catalog.
+ * Turning endpoints that come and go into MCP servers that come and go, by asking each endpoint what it is.
  *
- * Kept apart from mDNS so it can be driven, and tested, by anything that reports hosts.
+ * Kept apart from mDNS so it can be driven, and tested, by anything that reports endpoints.
  */
 
 import type { MdnsSettings } from '@cubicecho/discovery-core';
-import { createEntryTracker, type EntrySource, type EntryWatchHandlers } from '@cubicecho/discovery-core/mdns';
-import { type CardConnection, cardConnection, type ServerCard } from '../card/server-card.ts';
-import { resolveEntryUrl } from '../catalog/ai-catalog.ts';
-import type { Discovery } from '../client/discover.ts';
-import type { McpHost } from './browse.ts';
+import {
+  createEntryTracker,
+  type EntrySource,
+  type EntryWatchHandlers,
+  type HostRead,
+} from '@cubicecho/discovery-core/mdns';
+import { type DiscoveredServer, isCredentialsRefusal } from '../client/discover-server.ts';
+import type { McpEndpoint } from './browse.ts';
+
+/** How to connect to a server. */
+export interface ServerConnection {
+  /** The streamable-HTTP endpoint. */
+  url: string;
+  /** Names of headers the endpoint needs, such as `X-Api-Key`, from its announcement. Empty when none. */
+  requiredHeaders: string[];
+}
 
 /** An MCP server found on the network. */
 export interface LanServer {
-  /** Unique on the network: the host's instance name and the card's name, `<instance>/<card name>`. */
+  /** Unique on the network: the instance name it is advertised under. */
   key: string;
-  host: McpHost;
-  card: ServerCard;
-  /** Where the card was read from, or null when the catalog carried it inline. */
-  cardUrl: string | null;
-  /** How to connect, or null when the card offers no usable streamable-HTTP remote. */
-  connection: CardConnection | null;
+  /** Its announcement. */
+  endpoint: McpEndpoint;
+  /** What it said it is, or null when it wants credentials before saying (it answered 401 or 403). */
+  discovered: DiscoveredServer | null;
+  /** How to connect. */
+  connection: ServerConnection;
 }
 
 /** What a server watch tells its caller. */
 export type ServerWatchHandlers = EntryWatchHandlers<LanServer>;
 
-/** Reads the catalog at a URL; `discoverCatalog` with the caller's fetch settings. */
-export type CatalogReader = (catalogUrl: string) => Promise<Discovery>;
+/** Asks an endpoint what it is; `discoverServer` with the caller's fetch settings. */
+export type ServerReader = (endpoint: McpEndpoint) => Promise<DiscoveredServer>;
 
-/** Tracks the servers on a set of hosts. */
+/** Tracks the servers behind a set of endpoints. */
 export interface ServerTracker {
-  /** A host appeared or changed; its catalog is read, and the differences reported. */
-  hostUp: (host: McpHost) => Promise<void>;
-  /** A host left; every server it had is reported down. */
-  hostDown: (host: McpHost) => void;
-  /** Re-reads every known host's catalog. */
+  /** An endpoint appeared or changed; it is asked what it is, and the differences reported. */
+  hostUp: (endpoint: McpEndpoint) => Promise<void>;
+  /** An endpoint left; its server is reported down. */
+  hostDown: (endpoint: McpEndpoint) => void;
+  /** Asks every known endpoint again. */
   refresh: () => Promise<void>;
   /** The servers currently known. */
   servers: () => LanServer[];
@@ -44,44 +55,49 @@ export interface ServerTracker {
 }
 
 /**
- * The URLs of the cards a read could not load, as a known server's `cardUrl` has them.
+ * The server behind an endpoint, as a watch reports it.
  *
- * @param discovery - The read.
- * @returns Absolute URLs; an inline card has none, and neither does one whose URL can't be parsed.
+ * @param endpoint - Its announcement.
+ * @param discovered - What it said it is, or null.
+ * @returns The server.
  */
-function failedCardUrls(discovery: Discovery): Set<string> {
-  const urls = discovery.failures.flatMap(({ entry }) => {
-    const cardUrl = resolveEntryUrl(entry, discovery.catalogUrl);
-    return cardUrl === null ? [] : [cardUrl];
-  });
-  return new Set(urls);
+function lanServer(endpoint: McpEndpoint, discovered: DiscoveredServer | null): LanServer {
+  return {
+    key: endpoint.name,
+    endpoint,
+    discovered,
+    connection: { url: endpoint.url, requiredHeaders: endpoint.txt.requiredHeaders },
+  };
 }
 
 /**
- * How the entry tracker reads an MCP host: its catalog's cards, keyed `<instance>/<card name>`.
+ * How the entry tracker reads an MCP endpoint: one server, keyed by its instance name.
  *
- * @param readCatalog - Reads a host's catalog.
+ * @param readServer - Asks an endpoint what it is.
  * @returns The source.
+ *
+ * @remarks
+ * An endpoint that can't be asked keeps its server known until it fails `entryFailureLimit` reads in a row. One
+ * that wants credentials is reported with `discovered: null`, since it is there and only a person can supply them.
  */
-export function serverSource(readCatalog: CatalogReader): EntrySource<McpHost, LanServer> {
+export function serverSource(readServer: ServerReader): EntrySource<McpEndpoint, LanServer> {
   return {
-    readHost: async (host) => {
-      const discovery = await readCatalog(host.catalogUrl);
-      const failedUrls = failedCardUrls(discovery);
-      return {
-        entries: discovery.servers.map(({ card, cardUrl }) => ({
-          key: `${host.name}/${card.name}`,
-          host,
-          card,
-          cardUrl,
-          connection: cardConnection(card),
-        })),
-        failures: discovery.failures.map((failure) => failure.error),
-        isFailed: ({ cardUrl }) => cardUrl !== null && failedUrls.has(cardUrl),
-      };
+    readHost: async (endpoint): Promise<HostRead<LanServer>> => {
+      try {
+        return { entries: [lanServer(endpoint, await readServer(endpoint))], failures: [] };
+      } catch (error) {
+        if (isCredentialsRefusal(error)) {
+          return { entries: [lanServer(endpoint, null)], failures: [] };
+        }
+        const failure = error instanceof Error ? error : new Error(String(error));
+        return { entries: [], failures: [failure], isFailed: () => true };
+      }
     },
     keyOf: (server) => server.key,
-    fingerprint: (server) => JSON.stringify([server.card, server.cardUrl, server.host.origin]),
+    fingerprint: ({ discovered, endpoint, connection }) => {
+      const { ttlMs: _ttlMs, ...description } = discovered ?? { ttlMs: null };
+      return JSON.stringify([description, endpoint.origin, connection]);
+    },
   };
 }
 
@@ -89,15 +105,15 @@ export function serverSource(readCatalog: CatalogReader): EntrySource<McpHost, L
  * A tracker that reports servers through `handlers`.
  *
  * @param handlers - Told about servers coming, changing and going, and about errors.
- * @param readCatalog - Reads a host's catalog.
+ * @param readServer - Asks an endpoint what it is.
  * @param [overrides] - mDNS settings to change; `entryFailureLimit` is how many failed reads in a row a server survives.
  * @returns The tracker.
  */
 export function createServerTracker(
   handlers: ServerWatchHandlers,
-  readCatalog: CatalogReader,
+  readServer: ServerReader,
   overrides: Partial<MdnsSettings> = {},
 ): ServerTracker {
-  const { entries, ...tracker } = createEntryTracker(handlers, serverSource(readCatalog), overrides);
+  const { entries, ...tracker } = createEntryTracker(handlers, serverSource(readServer), overrides);
   return { ...tracker, servers: entries };
 }

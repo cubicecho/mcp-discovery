@@ -8,53 +8,51 @@ decisions behind them are in [`specs.md`](specs.md).
 
 ## Purpose
 
-Lets an MCP server say that it exists and how to reach it, and lets a client find such
-servers, over HTTP on a known host or by mDNS on the local network.
+Lets an MCP server say on the local network that it has an endpoint, and lets a client find
+such endpoints and learn what each server is, by asking the server itself.
 
 ## Flow
 
 ```
-Server Card ─┐
-Server Card ─┴→ AI Catalog → served over HTTP ──→ discover / discoverCatalog → Discovery
-                                  ↑                          ↑
-Advertisement (_mcp._tcp) ──→ MCP Host (watchHosts) ─────────┘ → LAN Server → Found Server
+Advertisement (_mcp._tcp, one per Endpoint) ──→ Endpoint (watchEndpoints) ──→ LAN Server
+                                                      │                          ↑
+                                                      └──→ discoverServer ──→ Discovered Server
 ```
 
-- **Serve:** a host builds one Server Card per endpoint and an AI Catalog that lists them,
-  and serves both (`discoveryMiddleware`, or the two handlers).
-- **Discover by host:** a client reads a host's catalog, then every card in it
-  (`discover(origin)`, `discoverCatalog(url)`).
-- **Advertise:** a host announces itself on the LAN as `_mcp._tcp`, with a TXT record that
-  says where its endpoint and catalog are (`advertise`, `createAdvertiser`).
-- **Watch:** a client browses for MCP hosts, reads each one's catalog, and is told as
-  servers come, change and go (`watchServers`). A finder keeps that watch behind a setting
-  and holds the servers that can be offered (`createServerFinder`).
+- **Advertise:** a host announces each endpoint it serves on the LAN as `_mcp._tcp`, with a
+  TXT record that says its path, whether it uses HTTPS, and the names of the headers it needs
+  (`advertise`, `createAdvertiser`).
+- **Discover:** a client asks an endpoint what it is with `server/discover`, or `initialize`
+  on an older server (`discoverServer`). This works for any known URL, with or without mDNS.
+- **Watch:** a client browses for endpoints, asks each one what it is, and is told as servers
+  come, change and go (`watchServers`). A finder keeps that watch behind a setting and holds
+  the servers that can be offered (`createServerFinder`).
 
-`card/` knows nothing of the others. `catalog/` builds on `card/`. `client/` and `serve/`
-build on both. `mdns/` builds on all of them, and nothing outside `mdns/` imports it.
+`core/` knows nothing of the others. `client/` builds on `core/`. `mdns/` builds on both, and
+nothing outside `mdns/` imports it.
 
 ## Actors
 
 | Actor | Is | Reaches the system through | May change |
 |---|---|---|---|
-| Host | A process that serves MCP endpoints, such as mcp-router or a skills server | The builders, `discoveryMiddleware`, `advertise` | Its own cards, catalog and advertisement. It decides what is public |
-| Client | A process that looks for MCP servers, such as a router linking what it finds | `discover`, `watchServers`, `createServerFinder` | Nothing on the host. Only what it keeps for itself |
-| The LAN | Anything else on the network | mDNS announcements and HTTP answers | Whatever it announces. Nothing it says is trusted: every document is validated and every fetch is bounded |
+| Host | A process that serves MCP endpoints, such as mcp-router or a skills server | `advertise`, `createAdvertiser`; its MCP SDK answers `server/discover` | Its own advertisements |
+| Client | A process that looks for MCP servers, such as a router linking what it finds | `discoverServer`, `watchServers`, `createServerFinder` | Nothing on the host. Only what it keeps for itself |
+| The LAN | Anything else on the network | mDNS announcements and HTTP answers | Whatever it announces. Nothing it says is trusted: every answer is validated and every fetch is bounded |
 
 ## Lifecycles
 
 ### LAN Server (as a watch reports it)
 
 ```
-(unknown) --card read, by the watch--> up --card, URL or address changes--> up (reported again)
-up --host leaves, or the catalog stops listing it--> down
-up --a card read fails--> failing --read succeeds--> up
+(unknown) --endpoint answers, or answers 401/403--> up --answer, record or address changes--> up (reported again)
+up --endpoint leaves--> down
+up --a read fails--> failing --read succeeds--> up
 failing --fails entryFailureLimit reads in a row--> down
 ```
 
-A periodic refresh (`refreshMs`) re-reads every known host's catalog, so a server that was
-added or removed with no mDNS change is still noticed. The diffing is discovery-core's
-`createEntryTracker`; `serverSource` says how an MCP host is read.
+A periodic refresh (`refreshMs`) asks every known endpoint again. A changed `ttlMs` alone is
+not a change. The diffing is discovery-core's `createEntryTracker`; `serverSource` says how an
+endpoint is read.
 
 ### Server Finder
 
@@ -77,83 +75,66 @@ a sync turns it off and another turns it back on.
 
 | Invariant | Enforced by |
 |---|---|
-| Every card and catalog this package builds is valid by its spec | `createServerCard`, `createAiCatalog` validate what they return |
-| Unknown fields in a card or catalog are kept | Every object schema is a `z.looseObject` |
-| A catalog with another major `specVersion` is rejected | `hasSupportedMajor` in `aiCatalogSchema` |
-| A catalog entry carries exactly one of `url` or `data` | The refine on `catalogEntrySchema` |
-| Every fetch is bounded in time and size | discovery-core's `fetchJson`, which every fetch here goes through |
-| One unreadable card never fails a discovery | `readEntry` turns a `DiscoveryError` into a `DiscoveryFailure` |
-| A LAN Server's key is unique on the network: `<instance>/<card name>` | `serverSource` |
-| A TXT record advertises only absolute local paths, and an unsafe one read from the network falls back to the default | `buildTxtRecord` (`assertLocalPaths`), `parseTxtRecord` (`readTxtPath`) |
-| A finder never offers this process's own server | The self checks in `createServerFinder` (instance name, and `isOwnService` by port) |
+| Unknown fields in a server's answer are kept | Every object schema is a `z.looseObject` |
+| Every fetch is bounded in time and size | discovery-core's `fetchText`, which every request here goes through |
+| A session `initialize` opened is ended | `endSession` in `discoverServer`'s fallback |
+| A 401 or 403 never triggers the fallback | `FALLBACK_STATUSES` holds only 400, 404 and 405 |
+| A LAN Server's key is unique on the network: its instance name | `serverSource` |
+| A TXT record advertises only absolute local paths and valid header names, and never a header's value | `buildTxtRecord` (`assertLocalPaths`, the header-name check); values have no field |
+| An unsafe path or header name read from the network is dropped for the default | `parseTxtRecord` (`readTxtPath`, `readHeaderNames`) |
+| A finder never offers this process's own endpoints | The self checks in `createServerFinder` (`ownInstanceNames`, and `isOwnService` by port) |
 | A finder runs at most one watch, and nothing a stopped watch reports is kept | The queue and the per-watch `AbortController` in `createServerFinder` |
 
 ## Glossary
 
-### Documents
+### Discovering
 
-- **Server Card (card):** a small public document that names one MCP server and says where
-  and how to connect to it. It never lists tools, and it is advice, not proof. Owner:
-  `src/card/server-card.ts`, `ServerCard`, `serverCardSchema`.
-- **Remote:** one HTTP address a card says the server can be reached at, with its
-  transport and any headers the client must send. Owner: `Remote`, `remoteSchema`.
-- **Input:** a value a remote's URL or header needs, given by the user or fixed by the
-  card. Owner: `Input`, `KeyValueInput`.
-- **Connection:** the address a client can connect to as it stands, and the headers only
-  the user can supply (a token). Owner: `CardConnection`, `cardConnection()`.
-- **AI Catalog (catalog):** a host's list of what it offers, each item named by its media
-  type. A client finds a host's Server Cards through it. Owner: `src/catalog/ai-catalog.ts`,
-  `AiCatalog`.
-- **Catalog Entry (entry):** one item in a catalog, pointing at its document by URL or
-  carrying it inline. Owner: `CatalogEntry`; a card's entry is a `ServerCardEntry`.
-- **Identifier:** an entry's stable id, of the form `urn:air:<publisher>:mcp:<name>`.
-  Owner: `airIdentifier()`.
-
-### Serving and discovering
-
-- **Endpoint:** one MCP address a host serves, such as `/mcp`. Its card is at the same path
-  plus `/server-card`. Owner: `AdvertisedEndpoint`, `serverCardUrl()`; `isSameEndpoint()`
-  compares two.
-- **Discovery:** what reading one catalog found: the servers whose cards were read, and
-  the entries that failed. Owner: `src/client/discover.ts`, `Discovery`,
-  `DiscoveredServer`, `DiscoveryFailure`.
+- **Discovered Server:** what an endpoint said it is: its name and version, the protocol
+  versions it supports, its capabilities, its instructions, and how long that holds. It is
+  the server's own word, not proof. Owner: `src/client/discover-server.ts`,
+  `DiscoveredServer`, `discoverServer()`.
+- **Discovery Method:** how the server was asked: `server/discover`, or `initialize` on a
+  server older than MCP 2026-07-28. Owner: `DiscoveryMethod`.
+- **Extension:** an optional feature a server declares in its capabilities, by identifier,
+  with its settings. Owner: `serverExtensions()`.
 
 ### The local network
 
-- **Advertisement:** a host's announcement on the LAN that it serves MCP, and where.
-  Owner: `advertise()`; the announcement type is discovery-core's `Advertisement`.
-- **TXT Record:** the few values an advertisement carries: the endpoint's path, the
-  catalog's path, and whether it uses HTTPS. Owner: `src/mdns/txt-record.ts`,
+- **Endpoint:** one MCP address on the network, as one advertisement announces it: a URL,
+  and the headers a client must send. Owner: `src/mdns/browse.ts`, `McpEndpoint`.
+- **Advertisement:** a host's announcement of one endpoint on the LAN. Owner: `advertise()`;
+  the announcement type is discovery-core's `Advertisement`.
+- **TXT Record:** the few values an advertisement carries: the endpoint's path, whether it
+  uses HTTPS, and the names of the headers it needs. Owner: `src/mdns/txt-record.ts`,
   `McpTxtRecord`.
-- **MCP Host (host):** an advertised machine and port, with the URLs of its endpoint and
-  its catalog. Owner: `src/mdns/browse.ts`, `McpHost`.
-- **LAN Server:** one server found by reading a host's catalog. Owner:
+- **LAN Server:** the server behind an advertised endpoint, with what it said it is (or
+  nothing, when it wants credentials first) and how to connect. Owner:
   `src/mdns/server-tracker.ts`, `LanServer`.
-- **Found Server:** a LAN Server that has a connection, is not this process, and the
-  client's policy offers. Owner: `src/mdns/server-finder.ts`, `FoundServer`.
+- **Connection:** the URL to connect to, and the header names only a person can supply.
+  Owner: `ServerConnection`.
 - **Watch:** browsing the LAN and reporting servers as they come, change and go, until
   stopped. Owner: `watchServers()`, `ServerWatch`.
-- **Finder:** a watch kept on or off by a setting, which holds the found servers. Owner:
-  `createServerFinder()`, `ServerFinder`.
-- **Advertiser:** an advertisement kept on or off by a setting. Owner:
-  `createAdvertiser()`.
+- **Finder:** a watch kept on or off by a setting, which holds the servers it may offer: not
+  this process, and allowed by the client's policy. Owner: `createServerFinder()`,
+  `ServerFinder`.
+- **Advertiser:** one advertisement per endpoint, kept in step with a setting and the host's list of
+  endpoints. Owner: `createAdvertiser()`.
 
 ### Internals
 
-- **Server Tracker:** turns hosts coming and going into LAN Servers coming and going, with
-  no network of its own, so tests can drive it. Owner: `createServerTracker()`,
+- **Server Tracker:** turns endpoints coming and going into LAN Servers coming and going,
+  with no network of its own, so tests can drive it. Owner: `createServerTracker()`,
   `serverSource()`.
 - **discovery-core:** the shared package that holds everything here that is not about MCP:
-  errors, fetching, serving, the mDNS responder and the entry tracker. Owner:
+  errors, bounded fetching, the mDNS responder and the entry tracker. Owner:
   `@cubicecho/discovery-core`.
 
 ## Explain test
 
-A host builds a Server Card for each Endpoint, lists them as Catalog Entries in its AI
-Catalog, and serves both. A client that knows the host reads the catalog and every card in
-it, and gets a Discovery: the servers it could read and the entries it could not. On a LAN, the
-host also makes an Advertisement whose TXT Record says where its endpoint and catalog are.
-A Watch browses for MCP Hosts, reads each one's catalog through the Server Tracker, and
-reports LAN Servers as they come, change and go. A Finder keeps that Watch on while a
-setting asks for it, and holds the Found Servers: those with a Connection that are not this
-process and that the client's policy offers.
+A host makes an Advertisement for each Endpoint it serves, whose TXT Record says the
+endpoint's path and the names of the headers it needs. A client asks an Endpoint what it is
+and gets a Discovered Server, by `server/discover` or, on an older server, `initialize`. A
+Watch browses for Endpoints, asks each one through the Server Tracker, and reports LAN
+Servers as they come, change and go; one that wants credentials is reported with nothing
+discovered. A Finder keeps that Watch on while a setting asks for it, and holds the LAN
+Servers that are not this process and that the client's policy offers.

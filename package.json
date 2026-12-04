@@ -1,14 +1,12 @@
 {
   "name": "@cubicecho/mcp-discovery",
   "version": "0.8.0",
-  "description": "Advertise and discover MCP servers: Server Cards, AI Catalogs, serving them over HTTP, and finding them from a client.",
+  "description": "Advertise and discover MCP servers: mDNS announces each endpoint, and server/discover says what it is.",
   "keywords": [
     "mcp",
     "model-context-protocol",
     "discovery",
-    "server-card",
-    "ai-catalog",
-    "well-known",
+    "server-discover",
     "mdns",
     "typescript"
   ],
@@ -45,7 +43,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
     "prepack": "npm run build && agent-docs llms",
     "check": "npm run check:biome && npm run check:types",
     "check:biome": "biome check --write .",
@@ -79,6 +77,6 @@
     "zod": "^4.6.7"
   },
   "dependencies": {
-    "@cubicecho/discovery-core": "^1.2.0"
+    "@cubicecho/discovery-core": "^1.4.0"
   }
 }

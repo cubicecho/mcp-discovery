@@ -1,5 +1,5 @@
 /**
- * Finding MCP hosts on the local network, by browsing for `_mcp._tcp` services.
+ * Finding MCP endpoints on the local network, by browsing for `_mcp._tcp` services.
  */
 
 import type { MdnsSettings } from '@cubicecho/discovery-core';
@@ -15,59 +15,53 @@ import {
 } from '@cubicecho/discovery-core/mdns';
 import { MCP_SERVICE_TYPE, type McpTxtRecord, parseTxtRecord } from './txt-record.ts';
 
-/** An MCP host found on the network, with the URLs to reach it. */
-export interface McpHost extends FoundHost<McpTxtRecord> {
-  /** The main MCP endpoint. */
-  endpointUrl: string;
-  /** The AI Catalog, for `discoverCatalog`. */
-  catalogUrl: string;
+/** An MCP endpoint found on the network: one advertised instance. */
+export interface McpEndpoint extends FoundHost<McpTxtRecord> {
+  /** The streamable-HTTP endpoint, for `discoverServer` and for connecting. */
+  url: string;
 }
 
-/** What `watchHosts` tells its caller. */
-export type HostWatchHandlers = ServiceWatchHandlers<McpHost>;
+/** What `watchEndpoints` tells its caller. */
+export type EndpointWatchHandlers = ServiceWatchHandlers<McpEndpoint>;
 
 /** A running watch. */
-export type HostWatch = ServiceWatch<McpHost>;
+export type EndpointWatch = ServiceWatch<McpEndpoint>;
 
 /**
- * Turns a found `_mcp._tcp` service into the URLs a client needs.
+ * Turns a found `_mcp._tcp` service into the endpoint a client connects to.
  *
  * @param service - A service from a bonjour-service browser.
- * @returns The host.
+ * @returns The endpoint.
  */
-export function toMcpHost(service: FoundService): McpHost {
+export function toMcpEndpoint(service: FoundService): McpEndpoint {
   const found = toFoundHost(service, parseTxtRecord);
-  return {
-    ...found,
-    endpointUrl: new URL(found.txt.path, found.origin).href,
-    catalogUrl: new URL(found.txt.catalogPath, found.origin).href,
-  };
+  return { ...found, url: new URL(found.txt.path, found.origin).href };
 }
 
-/** What to browse for: `_mcp._tcp`, read as MCP hosts. */
-export const MCP_BROWSE: Readonly<ServiceBrowse<McpHost>> = Object.freeze({
+/** What to browse for: `_mcp._tcp`, read as MCP endpoints. */
+export const MCP_BROWSE: Readonly<ServiceBrowse<McpEndpoint>> = Object.freeze({
   type: MCP_SERVICE_TYPE,
-  toHost: toMcpHost,
+  toHost: toMcpEndpoint,
 });
 
 /**
- * Browses for MCP hosts until stopped, reporting each as it comes and goes.
+ * Browses for MCP endpoints until stopped, reporting each as it comes and goes.
  *
- * @param handlers - Called as hosts appear and disappear.
+ * @param handlers - Called as endpoints appear and disappear.
  * @returns The watch, to stop when done.
  * @throws If bonjour-service is not installed.
  */
-export function watchHosts(handlers: HostWatchHandlers): Promise<HostWatch> {
+export function watchEndpoints(handlers: EndpointWatchHandlers): Promise<EndpointWatch> {
   return watchServices(MCP_BROWSE, handlers);
 }
 
 /**
- * Listens for MCP hosts for a while, then lists what answered.
+ * Listens for MCP endpoints for a while, then lists what answered.
  *
  * @param [overrides] - mDNS settings to change; `browseMs` is how long to listen.
- * @returns The hosts, one per advertised instance.
+ * @returns The endpoints, one per advertised instance.
  * @throws If bonjour-service is not installed.
  */
-export function findHosts(overrides: Partial<MdnsSettings> = {}): Promise<McpHost[]> {
+export function findEndpoints(overrides: Partial<MdnsSettings> = {}): Promise<McpEndpoint[]> {
   return findServices(MCP_BROWSE, overrides);
 }

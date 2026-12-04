@@ -1,30 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { toMcpHost } from '../../src/mdns/browse.ts';
+import { toMcpEndpoint } from '../../src/mdns/browse.ts';
 
-describe('toMcpHost', () => {
+describe('toMcpEndpoint', () => {
   const service = {
-    name: 'MCP Router on nas',
+    name: 'Skills on nas',
     host: 'nas.local',
     port: 3000,
     addresses: ['fe80::1', '192.168.1.20'],
-    txt: { txtvers: '1', path: '/mcp', catalog: '/.well-known/ai-catalog.json' },
+    txt: { txtvers: '2', path: '/mcp', headers: 'X-Api-Key' },
   };
 
-  it('builds the URLs from the IPv4 address and the TXT paths', () => {
-    expect(toMcpHost(service)).toMatchObject({
+  it('builds the URL from the IPv4 address and the TXT path, and keeps the header names', () => {
+    expect(toMcpEndpoint(service)).toMatchObject({
       origin: 'http://192.168.1.20:3000',
-      endpointUrl: 'http://192.168.1.20:3000/mcp',
-      catalogUrl: 'http://192.168.1.20:3000/.well-known/ai-catalog.json',
+      url: 'http://192.168.1.20:3000/mcp',
+      txt: { requiredHeaders: ['X-Api-Key'] },
     });
   });
 
   it('falls back to the mDNS name, and uses https when tls is on', () => {
-    const host = toMcpHost({ ...service, addresses: ['fe80::1'], txt: { ...service.txt, tls: '1' } });
-    expect(host.origin).toBe('https://nas.local:3000');
+    const endpoint = toMcpEndpoint({ ...service, addresses: ['fe80::1'], txt: { ...service.txt, tls: '1' } });
+    expect(endpoint.url).toBe('https://nas.local:3000/mcp');
   });
 
   it('copes with a service that announced no addresses or TXT', () => {
-    const host = toMcpHost({ name: 'bare', host: 'bare.local', port: 80 });
-    expect(host).toMatchObject({ addresses: [], endpointUrl: 'http://bare.local/mcp' });
+    const endpoint = toMcpEndpoint({ name: 'bare', host: 'bare.local', port: 80 });
+    expect(endpoint).toMatchObject({ addresses: [], url: 'http://bare.local/mcp' });
   });
 });

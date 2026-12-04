@@ -1,37 +1,47 @@
 import { describe, expect, it } from 'vitest';
-import { AI_CATALOG_WELL_KNOWN_PATH } from '../../src/core/consts.ts';
 import { buildTxtRecord, DEFAULT_ENDPOINT_PATH, parseTxtRecord } from '../../src/mdns/txt-record.ts';
 
 describe('buildTxtRecord', () => {
-  it('writes the version and both paths, and tls only when on', () => {
-    expect(buildTxtRecord({ path: '/mcp', catalogPath: '/catalog.json', tls: false })).toEqual({
-      txtvers: '1',
+  it('writes the version and path, and tls and headers only when there are some', () => {
+    expect(buildTxtRecord({ path: '/mcp', tls: false, requiredHeaders: [] })).toEqual({ txtvers: '2', path: '/mcp' });
+    expect(buildTxtRecord({ path: '/mcp', tls: true, requiredHeaders: ['X-Api-Key', 'X-Team'] })).toEqual({
+      txtvers: '2',
       path: '/mcp',
-      catalog: '/catalog.json',
+      tls: '1',
+      headers: 'X-Api-Key,X-Team',
     });
-    expect(buildTxtRecord({ path: '/mcp', catalogPath: '/c', tls: true }).tls).toBe('1');
   });
 
   it.each(['mcp', '//evil.example/mcp', 'https://evil.example/mcp'])('rejects the path %s', (path) => {
-    expect(() => buildTxtRecord({ path, catalogPath: '/c', tls: false })).toThrow(/single "\/"/);
+    expect(() => buildTxtRecord({ path, tls: false, requiredHeaders: [] })).toThrow(/single "\/"/);
+  });
+
+  it.each(['X Key', 'a,b', ''])('rejects the header name "%s"', (name) => {
+    expect(() => buildTxtRecord({ path: '/mcp', tls: false, requiredHeaders: [name] })).toThrow(
+      /not an HTTP header name/,
+    );
   });
 });
 
 describe('parseTxtRecord', () => {
   it('round-trips what buildTxtRecord writes', () => {
-    const record = { path: '/mcp/w/team', catalogPath: '/catalog.json', tls: true };
+    const record = { path: '/mcp/w/team', tls: true, requiredHeaders: ['X-Api-Key'] };
     expect(parseTxtRecord(buildTxtRecord(record))).toEqual(record);
   });
 
   it('fills in defaults for a record that is missing or from someone else', () => {
-    const defaults = { path: DEFAULT_ENDPOINT_PATH, catalogPath: AI_CATALOG_WELL_KNOWN_PATH, tls: false };
+    const defaults = { path: DEFAULT_ENDPOINT_PATH, tls: false, requiredHeaders: [] };
     expect(parseTxtRecord(undefined)).toEqual(defaults);
     expect(parseTxtRecord({ version: '0.0.1', endpoint: 'x' })).toEqual(defaults);
   });
 
-  it('ignores paths that would point at another host', () => {
-    const record = parseTxtRecord({ path: '//evil.example/mcp', catalog: 'https://evil.example/c' });
-    expect(record.path).toBe(DEFAULT_ENDPOINT_PATH);
-    expect(record.catalogPath).toBe(AI_CATALOG_WELL_KNOWN_PATH);
+  it('reads a version 1 record as its main endpoint, ignoring the catalog', () => {
+    const record = parseTxtRecord({ txtvers: '1', path: '/mcp/a', catalog: '/.well-known/ai-catalog.json' });
+    expect(record).toEqual({ path: '/mcp/a', tls: false, requiredHeaders: [] });
+  });
+
+  it('ignores a path that would point at another host, and anything in headers that is not a name', () => {
+    const record = parseTxtRecord({ path: '//evil.example/mcp', headers: ' X-Api-Key , bad name,,' });
+    expect(record).toEqual({ path: DEFAULT_ENDPOINT_PATH, tls: false, requiredHeaders: ['X-Api-Key'] });
   });
 });

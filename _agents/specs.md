@@ -5,14 +5,21 @@ both sides, so every cubicecho server advertises itself the same way and every c
 it the same way. The first consumer is mcp-router (`../mcp/mcp-router`), which exposes many
 endpoints (`/mcp`, `/mcp/<name>`, `/mcp/w/<slug>`) and wants all of them findable.
 
+**Since 2026-12 ([`plan-mdns-presence.md`](plan-mdns-presence.md)):** mDNS announces each
+endpoint, and the endpoint describes itself with `server/discover`. The Server Card and the AI
+Catalog are gone, serving and reading alike. What below rests on them is marked
+*superseded*, and kept as the record of why the package once worked that way.
+
 ## What the standards say (as of 2026-11)
 
 | Mechanism | Status | Scope | Used here for |
 | --- | --- | --- | --- |
-| **MCP Server Card** ([SEP-2127], [extension repo]) | Final, optional extension | One server: identity, remote URLs, protocol versions | The per-endpoint document |
-| **AI Catalog** ([ai-catalog spec]) | Published, `specVersion` 1.0 | A host: a list of artifacts by media type | The host-level index of cards |
-| `/.well-known/ai-catalog.json` (RFC 8615) | Part of AI Catalog | Domain-level discovery | Where a client looks first |
-| `Link: <…>; rel="ai-catalog"` | Part of AI Catalog | Any HTTP response or HTML page | Pointing the web UI at the catalog |
+| **`server/discover`** (MCP 2026-07-28) | Required of every 2026-07-28 server | One endpoint: versions, capabilities, `serverInfo`, instructions, `ttlMs` | What a server is (since 2026-12) |
+| **`initialize`** (MCP 2025-11-25 and before) | The handshake of every older server | One endpoint: the same, inside a session | The fallback for an older server |
+| **MCP Server Card** ([SEP-2127], [extension repo]) | Final, optional extension | One server: identity, remote URLs, protocol versions | *Superseded:* was the per-endpoint document |
+| **AI Catalog** ([ai-catalog spec]) | Published, `specVersion` 1.0 | A host: a list of artifacts by media type | *Superseded:* was the host-level index of cards |
+| `/.well-known/ai-catalog.json` (RFC 8615) | Part of AI Catalog | Domain-level discovery | *Superseded* |
+| `Link: <…>; rel="ai-catalog"` | Part of AI Catalog | Any HTTP response or HTML page | *Superseded* |
 | mDNS / DNS-SD (`_mcp._tcp.local`) | **No MCP spec.** Community convention only | Same LAN | Optional, phase 2 |
 | Unicast DNS TXT (`_mcp.<domain>`) | IETF informational draft, not adopted | A domain | Not planned |
 
@@ -20,7 +27,18 @@ endpoints (`/mcp`, `/mcp/<name>`, `/mcp/w/<slug>`) and wants all of them findabl
 [extension repo]: https://github.com/modelcontextprotocol/ext-server-card
 [ai-catalog spec]: https://github.com/Agent-Card/ai-catalog/blob/main/specification/ai-catalog.md
 
-Facts from the specs that shape the code:
+Facts from the 2026-07-28 spec that shape the code:
+
+- `server/discover` takes no session. The request carries `MCP-Protocol-Version` and
+  `Mcp-Method` headers, and its `_meta` names the protocol version, `clientInfo` and the
+  client's capabilities under `io.modelcontextprotocol/` keys.
+- The result has `supportedVersions`, `capabilities` (with `extensions`), `instructions`,
+  `ttlMs`, and `_meta["io.modelcontextprotocol/serverInfo"]`.
+- A streamable-HTTP answer may be JSON or a server-sent event stream.
+- An older server answers it with a JSON-RPC error, or, when stateful, a 400 for a request
+  without a session; some answer 404 or 405.
+
+Facts from the card and catalog specs that shaped the code until 2026-12 (*superseded*):
 
 - A card lives at `<streamable-http-url>/server-card`, so a server at `https://host/mcp` has
   its card at `https://host/mcp/server-card`. Any URL is allowed, but this is the reserved one.
@@ -42,6 +60,8 @@ Facts from the specs that shape the code:
   per-user data.
 
 ## Locked decisions
+
+Decisions 9 to 13 (2026-12) supersede 3, 4, 5 and 7, and the document half of 1.
 
 1. **Two halves, one package.** Producing (build and serve documents) and consuming (fetch and
    discover) share the schemas, so they live together. mDNS is a separate subpath export
@@ -67,11 +87,45 @@ Facts from the specs that shape the code:
    with a typed error. A catalog that cannot be read at all throws.
 8. **Node ≥ 22, ESM only**, tooling copied from agent-core (Biome, TypeScript 7, Vitest,
    semantic-release with npm trusted publishing, a generated `llms.txt`).
+9. **mDNS says an endpoint exists; the endpoint says what it is** (2026-12). One `_mcp._tcp`
+   service per endpoint, not per host. `discoverServer` asks it with `server/discover`, and
+   nothing here builds, serves or reads a card or a catalog. A server on
+   `@modelcontextprotocol/server` 2.x answers `server/discover` itself.
+10. **Fall back to `initialize`** on a JSON-RPC error or an HTTP 400, 404 or 405, and end the
+    session it opens with a `DELETE`. A 401 or 403 is not a fallback: it surfaces as
+    `DocumentFetchError` with that status, and a watch reports the server with
+    `discovered: null`.
+11. **Required headers are named in the TXT record** (`headers`, comma-separated names, never
+    values) until servers move to OAuth (the plan's "Later").
+12. **A LAN server is keyed by its instance name**, since an instance is now one endpoint.
+    A finder skips every instance name this process advertises (`ownInstanceNames`).
+13. **A version 1 record is read as one endpoint at its `path`**; its `catalog` is ignored.
+    Reading it needs no catalog code. Dropping it is the plan's phase 4.
 
-## mDNS convention (confirmed 2026-11-05)
+## mDNS convention
 
-There is no MCP spec for this, so it is ours to define. The convention below keeps the TXT
-record small and points at the HTTP documents, which remain the source of truth.
+There is no MCP spec for this, so it is ours to define.
+
+### Version 2 (2026-12)
+
+- Service type `_mcp._tcp`, one service per endpoint, instance name = the endpoint's display
+  name, port = the HTTP port.
+- TXT keys:
+
+| Key | Example | Meaning |
+| --- | --- | --- |
+| `txtvers` | `2` | Version of this TXT layout |
+| `path` | `/mcp` | Path of the streamable-HTTP endpoint; `/mcp` when missing |
+| `tls` | `1` | Present when the endpoint is HTTPS |
+| `headers` | `X-Api-Key` | Comma-separated names of headers the endpoint needs; never values |
+
+- A browser resolves the service to `http(s)://<address>:<port><path>` and calls
+  `discoverServer` on it. mDNS only answers "where"; the endpoint answers "what".
+
+### Version 1 (confirmed 2026-11-05, *superseded*)
+
+The record pointed at the HTTP documents, which were the source of truth. Today's reader
+takes its `path` as the one endpoint and ignores `catalog`.
 
 - Service type `_mcp._tcp`, instance name = the host's display name, port = the HTTP port.
 - TXT keys:
@@ -83,13 +137,16 @@ record small and points at the HTTP documents, which remain the source of truth.
 | `catalog` | `/.well-known/ai-catalog.json` | Path of the host's AI Catalog |
 | `tls` | `1` | Present when the endpoint is HTTPS |
 
-- A browser resolves the service, builds `http(s)://<host>:<port><catalog>`, and calls the
-  same `discover()` as the HTTP path. mDNS only answers "where"; the catalog answers "what".
-- Caveat for every consumer: mDNS needs multicast, which Docker's default bridge network
+- A browser resolved the service, built `http(s)://<host>:<port><catalog>`, and called the
+  same `discover()` as the HTTP path.
+- Caveat, for both versions for every consumer: mDNS needs multicast, which Docker's default bridge network
   drops. A containerised host needs `network_mode: host`, or advertises from outside the
   container.
 
-## Router integration (sketch, decided in mcp-router's SPECS.md)
+## Router integration (sketch, decided in mcp-router's SPECS.md; *superseded*)
+
+*Superseded by the plan:* the router announces each door, and its `server/discover` answers
+for it. The card names and catalog ids below no longer exist.
 
 - `GET /mcp/server-card`, `/mcp/<name>/server-card`, `/mcp/w/<slug>/server-card`: one card per
   endpoint, built from the server/workspace config.
@@ -114,6 +171,10 @@ record small and points at the HTTP documents, which remain the source of truth.
 - mDNS behind `settings.mdns` / `MDNS=true`; default to settle (see "Auto-linking").
 
 ## Auto-linking (design, 2026-11-05)
+
+*Since 2026-12:* every server advertises (no middleware), a `LanServer` is keyed by its
+instance name and carries `discovered` and `connection`, and a router marks itself by what
+its `server/discover` answers rather than a card's `_meta`. The trust rules stand.
 
 The aim: a router finds the MCP servers on its network and adds them as remote servers
 without being configured by hand. Smaller servers such as mcp-skills-manager only advertise.
@@ -188,8 +249,8 @@ It runs fine next to Avahi on port 5353 (checked on Linux, 2026-11-05).
 ## Open questions
 
 - **Align the TXT layout** with the community `_mcp._tcp` convention if one firms up.
-- **Nested catalogs** (`type: application/ai-catalog+json` entries): follow them in
-  `discover()`, with a depth limit, or leave it to the caller?
+- **`server/discover` behind a key:** each server's auth guard must let it through, and it
+  must say nothing private (the plan's open question).
 
 ## Work list
 
@@ -249,7 +310,22 @@ It runs fine next to Avahi on port 5353 (checked on Linux, 2026-11-05).
 - [x] Publish discovery-core 0.1.0 (manual first publish, then `npm trust`), then refresh this
       repo's `package-lock.json` against it
 
+### Phase 4 — mDNS presence (2026-12, [`plan-mdns-presence.md`](plan-mdns-presence.md))
+
+- [x] `client/`: `discoverServer` (`server/discover`, the `initialize` fallback, the session
+      ended), `serverExtensions`, over one bounded JSON-RPC call that reads JSON or SSE
+- [x] `mdns/`: TXT version 2 (`headers`), `advertise` per endpoint with `requiredHeaders`,
+      `findEndpoints` / `watchEndpoints` with `McpEndpoint.url`, version 1 read as one endpoint
+- [x] `watchServers` and `createServerTracker` on `discoverServer`; `LanServer` keyed by
+      instance name, `discovered: null` for a 401 or 403; `createServerFinder` takes
+      `ownInstanceNames`
+- [x] Removed `card/`, `catalog/`, `serve/`, the card fixtures and their docs
+- [ ] Release, once `@cubicecho/discovery-core` 1.3.0 (with `fetchText`) is out
+- [ ] Drop version 1 reading (the plan's phase 4)
+
 ### Phase 3 — mcp-router
+
+*The card and middleware items here are superseded by the plan's phases 2 and 3.*
 
 - [ ] Carry the router decisions above (public by default, instance-id naming) into
       mcp-router's SPECS.md

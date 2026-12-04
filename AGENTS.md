@@ -1,7 +1,8 @@
 # AGENTS.md
 
-`@cubicecho/mcp-discovery`: advertise and discover MCP servers. It builds, validates and serves MCP Server
-Cards and AI Catalogs, and fetches them from a client.
+`@cubicecho/mcp-discovery`: advertise and discover MCP servers. mDNS announces each MCP endpoint as an
+`_mcp._tcp` service, and a client asks the endpoint what it is with `server/discover` (MCP 2026-07-28), or
+`initialize` on an older server. It serves nothing over HTTP.
 
 ## Commands
 
@@ -28,27 +29,24 @@ an optional one.
 
 ## Layout
 
-`src/` has one folder per concept; `tests/` mirrors it (`src/card/server-card.ts` is tested in
-`tests/card/server-card.test.ts`).
+`src/` has one folder per concept; `tests/` mirrors it (`src/client/discover-server.ts` is tested in
+`tests/client/discover-server.test.ts`).
 
 | Folder | The concept |
 | --- | --- |
-| `src/core` | MCP facts every other folder shares |
-| `src/card` | one server's MCP Server Card |
-| `src/catalog` | a host's AI Catalog of cards |
-| `src/serve` | answering HTTP requests for a card or catalog |
-| `src/client` | fetching documents and discovering a host |
-| `src/mdns` | advertising and finding hosts and servers on a LAN |
+| `src/core` | MCP facts every other folder shares: protocol versions, headers, `_meta` keys |
+| `src/client` | asking an endpoint what it is: one JSON-RPC call, `server/discover` and the `initialize` fallback |
+| `src/mdns` | advertising endpoints, and finding endpoints and servers on a LAN |
 | `_agents/docs` | pages for agents using the package; they ship with it |
 
 What isn't about MCP lives in [`@cubicecho/discovery-core`](https://github.com/cubicecho/discovery-core),
 which graphql-mdns-discovery also builds on. That covers defaults, errors, `parseDocument`, `hostSlug`,
-document serving and fetching, and all the mDNS plumbing (the shared responder, browsing, the entry
-tracker). This package keeps the MCP parts: the schemas, the `_mcp._tcp` TXT layout, the middleware's paths,
-and thin wrappers that pass `type: 'mcp'` to core.
+bounded fetching (`fetchText`), and all the mDNS plumbing (the shared responder, browsing, the entry
+tracker). This package keeps the MCP parts: the discover and initialize schemas, the JSON-RPC call, the
+`_mcp._tcp` TXT layout, and thin wrappers that pass `type: 'mcp'` to core.
 
 There are two entry points, and they are the only files that re-export: `src/index.ts` (`.`) and
-`src/mdns.ts` (`./mdns`). They also re-export core's errors, defaults and serving helpers.
+`src/mdns.ts` (`./mdns`). They also re-export core's errors and defaults.
 
 ## Always
 
@@ -59,16 +57,15 @@ There are two entry points, and they are the only files that re-export: `src/ind
 - Make the first sentence of a doc comment stand alone, because `agent-docs llms` takes it verbatim as the
   index entry for that export.
 - Keep every object schema loose. Readers keep unknown fields, as both specs require.
-- Bound every fetch by `FETCH_DEFAULTS` (time and size), by going through core's `fetchJson`.
+- Bound every fetch by `FETCH_DEFAULTS` (time and size), by going through core's `fetchText`.
 - Import another module by its full path (`../core/consts.ts`).
 - Change shared behaviour in discovery-core, not here.
 
 ## Ask first
 
-- Changing a schema for any reason other than tracking its spec. The schemas mirror the specs:
-  `card/server-card.ts` follows `schema.ts` in modelcontextprotocol/ext-server-card, and
-  `catalog/ai-catalog.ts` follows the Agent-Card AI Catalog spec. When the spec moves, also update the
-  vendored fixtures in `tests/fixtures/server-card/` and the commit noted in their test.
+- Changing a schema for any reason other than tracking its spec. The schemas in
+  `client/discover-server.ts` mirror the MCP 2026-07-28 `DiscoverResult` and `InitializeResult`, reading
+  only the fields used here and keeping the rest. There are no vendored fixtures.
 - A new dependency, a public API change, or a change to a locked decision in `_agents/specs.md`.
 
 ## Never
@@ -76,8 +73,8 @@ There are two entry points, and they are the only files that re-export: `src/ind
 - Import `mdns/` or `@cubicecho/discovery-core/mdns` from anything reachable from `src/index.ts`, because
   bonjour-service is an optional peer dependency. Only `load-bonjour.ts`, inside discovery-core, imports it
   at runtime.
-- Decide what is public. Serving hands out whatever the host passes in.
-- Add a fetch that skips `fetchJson`.
+- Put a header's value in a TXT record. An announcement is public: it names headers, never their values.
+- Add a fetch that skips `fetchText`.
 - Commit `llms.txt` or `_agents/docs/exports/`, or edit the version or `CHANGELOG.md`; releases write those.
 
 ## Pointers

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSameEndpoint } from '../../src/card/same-endpoint.ts';
+import { isSameEndpoint } from '../../src/client/same-endpoint.ts';
 
 describe('isSameEndpoint', () => {
   it.each([
