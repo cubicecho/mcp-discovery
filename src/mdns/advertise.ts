@@ -4,11 +4,15 @@
 
 import type { MdnsSettings } from '@cubicecho/discovery-core';
 import { type Advertisement, advertiseService } from '@cubicecho/discovery-core/mdns';
+import { assertInstanceName } from './instance-name.ts';
 import { buildTxtRecord, DEFAULT_ENDPOINT_PATH, MCP_SERVICE_TYPE } from './txt-record.ts';
 
 /** What to advertise. */
 export interface AdvertiseOptions {
-  /** The instance name people see when browsing, e.g. `Skills on nas`. Unique on the network. */
+  /**
+   * The instance name people see when browsing, e.g. `Skills on nas`. Unique on the network, and at most 63 bytes
+   * in UTF-8; `fitInstanceName` shortens a longer one.
+   */
   name: string;
   /** The HTTP port the host listens on. */
   port: number;
@@ -44,7 +48,8 @@ export interface AdvertiseOptions {
  * @param [overrides] - mDNS settings to change.
  * @returns The advertisement, to stop on shutdown.
  * @throws {@link AdvertiseError} If the announcement does not go out in time or the socket fails first.
- * @throws If the path is not absolute, a header name is invalid, or bonjour-service is not installed.
+ * @throws If the name is empty or over 63 bytes, the path is not absolute, a header name is invalid, or
+ * bonjour-service is not installed.
  *
  * @remarks
  * Advertise each endpoint a host serves under its own name. It shares the process's one mDNS responder with any
@@ -55,6 +60,7 @@ export async function advertise(
   overrides: Partial<MdnsSettings> = {},
 ): Promise<Advertisement> {
   const { name, port, path = DEFAULT_ENDPOINT_PATH, tls = false, requiredHeaders = [] } = options;
+  assertInstanceName(name);
   const txt = buildTxtRecord({ path, tls, requiredHeaders });
   return advertiseService(
     { type: MCP_SERVICE_TYPE, name, port, txt, host: options.host, onError: options.onError },

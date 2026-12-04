@@ -45,3 +45,6 @@ export const HTTP_NOT_FOUND = 404;
 
 /** HTTP 405 Method Not Allowed. */
 export const HTTP_METHOD_NOT_ALLOWED = 405;
+
+/** The longest DNS-SD instance name, in UTF-8 bytes: one DNS label (RFC 6763, section 4.1.1). */
+export const INSTANCE_NAME_MAX_BYTES = 63;

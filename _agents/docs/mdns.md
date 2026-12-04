@@ -38,7 +38,7 @@ server.listen(port, '0.0.0.0', async () => {
 });
 ```
 
-- `name` is the instance name, unique on the network. A watcher keys each server on it.
+- `name` is the instance name, unique on the network. A watcher keys each server on it. It must fit in one DNS label, 63 bytes of UTF-8, or `advertise` throws; `fitInstanceName(name)` shortens a longer one to its start, `~` and a short hash.
 - `path` defaults to `/mcp` and must start with a single `/`. Set `tls: true` on an HTTPS server.
 - `requiredHeaders` names the headers a client must send, never their values: the announcement is public. A name that isn't a valid HTTP header name throws.
 - `advertise` rejects with `AdvertiseError` when the announcement doesn't go out in time, most often because the name is taken. Socket errors after that go to `onError`, or to process warnings when it is unset.
@@ -46,24 +46,30 @@ server.listen(port, '0.0.0.0', async () => {
 
 ## Follow a setting
 
-`createAdvertiser` starts and stops one announcement as a setting changes. A failure is logged rather than thrown, and the next `sync()` tries again. Make one per endpoint.
+`createAdvertiser` keeps one announcement per endpoint in step with settings that change while the process runs. Each `sync()` reads `isWanted()` and `endpoints()`: it announces an endpoint that is new, stops one that is gone, and announces again one whose port, path or headers changed, leaving the rest alone. A failure is logged rather than thrown, and the next `sync()` tries that endpoint again.
 
 ```ts
-import { createAdvertiser } from '@cubicecho/mcp-discovery/mdns';
+import { createAdvertiser, fitInstanceName } from '@cubicecho/mcp-discovery/mdns';
 
-const settings = { mdns: true, port: 3000 };
+const settings = { mdns: true, port: 3000, workspaces: ['team', 'ops'] };
 
 const advertiser = createAdvertiser({
   isWanted: () => settings.mdns,
-  options: () => ({ name: 'Skills on nas', port: settings.port, path: '/mcp' }),
+  endpoints: () => [
+    { name: 'Skills on nas', port: settings.port },
+    ...settings.workspaces.map((slug) => ({
+      name: fitInstanceName(`Skills on nas: w/${slug}`),
+      port: settings.port,
+      path: `/mcp/w/${slug}`,
+      requiredHeaders: ['X-Api-Key'],
+    })),
+  ],
   log: (message) => console.log(message),
 });
 
-await advertiser.sync(); // after listen, and after every change to the setting
+await advertiser.sync(); // after listen, and after every change to a setting
 await advertiser.close(); // on shutdown
 ```
-
-`options` is read only when an announcement starts. After changing the port, name or path of a running one, call `close()` and then `sync()`.
 
 ## Find endpoints once
 

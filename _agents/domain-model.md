@@ -117,8 +117,8 @@ a sync turns it off and another turns it back on.
 - **Finder:** a watch kept on or off by a setting, which holds the servers it may offer: not
   this process, and allowed by the client's policy. Owner: `createServerFinder()`,
   `ServerFinder`.
-- **Advertiser:** an advertisement kept on or off by a setting. Owner:
-  `createAdvertiser()`.
+- **Advertiser:** one advertisement per endpoint, kept in step with a setting and the host's list of
+  endpoints. Owner: `createAdvertiser()`.
 
 ### Internals
 
