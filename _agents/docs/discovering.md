@@ -5,6 +5,7 @@
 - [Discover a server](#discover-a-server)
 - [Older servers](#older-servers)
 - [Servers that want credentials](#servers-that-want-credentials)
+- [Is it one you already have?](#is-it-one-you-already-have)
 - [Extensions](#extensions)
 - [Errors, limits and cancelling](#errors-limits-and-cancelling)
 
