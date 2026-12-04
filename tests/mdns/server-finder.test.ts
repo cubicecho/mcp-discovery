@@ -1,27 +1,24 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cardConnection } from '../../src/card/server-card.ts';
 import { createServerFinder, type ServerFinderDeps } from '../../src/mdns/server-finder.ts';
 import type { LanServer, ServerWatchHandlers } from '../../src/mdns/server-tracker.ts';
-import { mcpHost, sampleCard } from '../helpers.ts';
+import { discovered, mcpEndpoint } from '../helpers.ts';
 
 const OWN_NAME = 'MCP Router on nas';
+const OWN_DOOR = 'MCP Router on nas (team)';
 
 /**
- * A found server on a host of the given name.
+ * A found server advertised under the given name.
  *
- * @param hostName - The host's instance name.
- * @param [overrides] - Fields to replace.
- * @returns The server, connectable through the sample card's remote.
+ * @param name - Its instance name.
+ * @param [endpoint] - Its announcement; one on 192.168.1.5 by default.
+ * @returns The server.
  */
-function lanServer(hostName: string, overrides: Partial<LanServer> = {}): LanServer {
-  const card = sampleCard();
+function lanServer(name: string, endpoint = mcpEndpoint(name, '192.168.1.5')): LanServer {
   return {
-    key: `${hostName}/${card.name}`,
-    host: mcpHost(hostName, '192.168.1.5'),
-    card,
-    cardUrl: null,
-    connection: cardConnection(card),
-    ...overrides,
+    key: name,
+    endpoint,
+    discovered: discovered(endpoint.url),
+    connection: { url: endpoint.url, requiredHeaders: [] },
   };
 }
 
@@ -42,7 +39,7 @@ function setup(overrides: Partial<ServerFinderDeps> = {}) {
   const log = vi.fn();
   const finder = createServerFinder({
     isWanted: () => setting.on,
-    ownInstanceName: () => OWN_NAME,
+    ownInstanceNames: () => [OWN_NAME, OWN_DOOR],
     log,
     watch,
     ...overrides,
@@ -77,36 +74,35 @@ describe('createServerFinder', () => {
     expect(finder.servers()).toEqual([]);
   });
 
-  it('leaves out itself, servers with nothing to connect to, and what the host declines', async () => {
+  it('leaves out each of its own endpoints, and what the host declines', async () => {
     const onUp = vi.fn();
     const { finder, network } = setup({
-      isOffered: (server) => server.host.name !== 'Other Router',
+      isOffered: (server) => server.discovered?.serverInfo.name !== 'router',
       onUp,
     });
     await finder.sync();
     network[0]?.onUp?.(lanServer(OWN_NAME));
-    network[0]?.onUp?.(lanServer('Templates on nas', { connection: null }));
-    network[0]?.onUp?.(lanServer('Other Router'));
+    network[0]?.onUp?.(lanServer(OWN_DOOR));
+    const otherRouter = lanServer('Other Router');
+    network[0]?.onUp?.({ ...otherRouter, discovered: discovered(otherRouter.connection.url, 'router') });
     expect(finder.servers()).toEqual([]);
     expect(onUp).not.toHaveBeenCalled();
   });
 
-  it('skips a host this machine announces on its own port, whatever its name', async () => {
+  it('skips an endpoint this machine announces on its own port, whatever its name', async () => {
     const { finder, network } = setup({ ownPort: () => 3000 });
     await finder.sync();
     const loopback = '127.0.0.1';
-    network[0]?.onUp?.(lanServer('Renamed Router', { host: mcpHost('Renamed Router', loopback, 3000) }));
-    network[0]?.onUp?.(
-      lanServer('Skills on this machine', { host: mcpHost('Skills on this machine', loopback, 8080) }),
-    );
-    expect(finder.servers().map(({ host }) => host.name)).toEqual(['Skills on this machine']);
+    network[0]?.onUp?.(lanServer('Renamed Router', mcpEndpoint('Renamed Router', loopback, 3000)));
+    network[0]?.onUp?.(lanServer('Skills on this machine', mcpEndpoint('Skills on this machine', loopback, 8080)));
+    expect(finder.servers().map(({ key }) => key)).toEqual(['Skills on this machine']);
   });
 
-  it('drops a known server whose card stops offering a connection', async () => {
-    const { finder, network } = setup();
+  it('drops a known server that stops being one to offer', async () => {
+    const { finder, network } = setup({ isOffered: (server) => server.discovered !== null });
     await finder.sync();
     network[0]?.onUp?.(lanServer('Skills on nas'));
-    network[0]?.onUp?.(lanServer('Skills on nas', { connection: null }));
+    network[0]?.onUp?.({ ...lanServer('Skills on nas'), discovered: null });
     expect(finder.servers()).toEqual([]);
   });
 
@@ -174,7 +170,7 @@ describe('createServerFinder', () => {
   it('logs what the watch could not read', async () => {
     const { finder, network, log } = setup();
     await finder.sync();
-    network[0]?.onError?.(new Error('card timed out'));
-    expect(log).toHaveBeenCalledWith('LAN discovery: card timed out');
+    network[0]?.onError?.(new Error('server/discover timed out'));
+    expect(log).toHaveBeenCalledWith('LAN discovery: server/discover timed out');
   });
 });
