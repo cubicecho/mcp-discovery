@@ -1,3 +1,34 @@
+# [0.9.0](https://github.com/cubicecho/mcp-discovery/compare/v0.8.0...v0.9.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* take only answers as answers, end sessions on their own version, and harden the advertiser ([8f77901](https://github.com/cubicecho/mcp-discovery/commit/8f7790113b3ebe8f0da437af89a4ba821d735d55))
+
+
+### Features
+
+* export isSameEndpoint and isCredentialsRefusal, and build into a clean dist ([cfe9c6b](https://github.com/cubicecho/mcp-discovery/commit/cfe9c6be576e6faaf4e6ef8a8449718635c02012))
+* mDNS announces endpoints, and servers describe themselves ([eb698bd](https://github.com/cubicecho/mcp-discovery/commit/eb698bdb4759288c18525954a6c34c7d933c3bc0))
+* **mdns:** announce every endpoint from one advertiser, and keep names within a DNS label ([cac77ff](https://github.com/cubicecho/mcp-discovery/commit/cac77ff68d49c817e40689695f05583e56d979e9))
+
+
+### BREAKING CHANGES
+
+* **mdns:** createAdvertiser takes endpoints: () => AdvertiseOptions[]
+instead of options: () => AdvertiseOptions, and Advertiser is this
+package's own type.
+* the AI Catalog and Server Card are gone: createServerCard,
+fetchServerCard, cardConnection, isSameEndpoint, createAiCatalog,
+airIdentifier, the catalog entries, discover, discoverCatalog,
+fetchAiCatalog, discoveryMiddleware, the card and catalog handlers and
+their media types and paths. advertise drops catalogPath and takes
+requiredHeaders. findHosts and watchHosts are findEndpoints and
+watchEndpoints, reporting McpEndpoint with url. LanServer is
+{ key, endpoint, discovered, connection } and keyed by instance name;
+FoundServer is gone. createServerFinder takes ownInstanceNames. A version 1
+record is read as one endpoint at its path.
+
 # [0.8.0](https://github.com/cubicecho/mcp-discovery/compare/v0.7.0...v0.8.0) (2026-12-02)
 
 
