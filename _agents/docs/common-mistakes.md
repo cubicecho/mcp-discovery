@@ -2,97 +2,53 @@
 
 Mistakes that type-check and mostly fail silently, each with what happens and the fix.
 
-- [Ignoring failures](#ignoring-failures)
-- [Connecting to the first remote](#connecting-to-the-first-remote)
-- [Hard-coding the endpoint URL in a card](#hard-coding-the-endpoint-url-in-a-card)
-- [Using the middleware behind a TLS-terminating proxy](#using-the-middleware-behind-a-tls-terminating-proxy)
-- [Mounting the middleware under a path or behind auth](#mounting-the-middleware-under-a-path-or-behind-auth)
-- [Expecting a bad card to fail at startup](#expecting-a-bad-card-to-fail-at-startup)
+- [Putting a key behind server/discover](#putting-a-key-behind-serverdiscover)
+- [Treating discovered: null as down](#treating-discovered-null-as-down)
+- [Advertising several endpoints under one name](#advertising-several-endpoints-under-one-name)
+- [Skipping only one of your own names](#skipping-only-one-of-your-own-names)
+- [Keying state on the server's name](#keying-state-on-the-servers-name)
 - [Advertising HTTPS without tls](#advertising-https-without-tls)
 - [Advertising a server bound to localhost, or before listen](#advertising-a-server-bound-to-localhost-or-before-listen)
-- [Letting one host end a loop over findHosts](#letting-one-host-end-a-loop-over-findhosts)
-- [Giving two endpoints on a host the same card name](#giving-two-endpoints-on-a-host-the-same-card-name)
+- [Letting one endpoint end a loop over findEndpoints](#letting-one-endpoint-end-a-loop-over-findendpoints)
 - [Deleting a server's settings on onDown](#deleting-a-servers-settings-on-ondown)
 - [Rejecting from an async watch handler](#rejecting-from-an-async-watch-handler)
 
-## Ignoring failures
+## Putting a key behind server/discover
 
-A card that can't be fetched or doesn't validate is left out of `servers` and nothing throws, so a host looks like it has fewer servers than it lists.
+An auth guard in front of the whole endpoint answers `server/discover` with 401, so every watcher reports the server with `discovered: null` and nobody learns what it is before they have a key. Let `server/discover` through without one, and keep what it says free of anything private.
 
-```ts
-import { discover } from '@cubicecho/mcp-discovery';
+## Treating discovered: null as down
 
-const { servers, failures } = await discover('https://mcp.example.com');
-for (const { entry, error } of failures) {
-  console.warn(`${entry.identifier}: ${error.message}`);
-}
-console.log(servers.length);
-```
+A server whose `discovered` is `null` is there: it answered 401 or 403. Show it as "needs a key", with `connection.requiredHeaders` when its record names them, rather than dropping it. A version 1 record names none, so the list can be empty.
 
-## Connecting to the first remote
+## Advertising several endpoints under one name
 
-`card.remotes[0].url` may be SSE-only, or a template such as `https://{region}.example.com/mcp`. `cardConnection` skips those, returns `null` when nothing is left, and names the headers the user must supply.
+Each endpoint is its own `_mcp._tcp` service, and the instance name is its identity on the network. A second `advertise` with a name already announced finds it taken and rejects with `AdvertiseError` once `announceTimeoutMs` runs out, and a watcher could only key both on that one name. Give each endpoint its own name: `Skills on nas`, `Skills admin on nas`.
+
+## Skipping only one of your own names
+
+A process that advertises several endpoints sees every one of them. Pass all of them to `createServerFinder`'s `ownInstanceNames`, and set `ownPort`, or the finder offers this process back to itself.
 
 ```ts
-import { cardConnection, fetchServerCard } from '@cubicecho/mcp-discovery';
+import { createServerFinder } from '@cubicecho/mcp-discovery/mdns';
 
-const connection = cardConnection(await fetchServerCard('https://mcp.example.com/mcp/server-card'));
-if (connection !== null) {
-  console.log(connection.url, connection.requiredHeaders);
-}
+const advertised = ['My Router on nas', 'My Router admin on nas'];
+
+export const finder = createServerFinder({
+  isWanted: () => true,
+  ownInstanceNames: () => advertised,
+  ownPort: () => 3000,
+  log: (message) => console.log(message),
+});
 ```
 
-## Hard-coding the endpoint URL in a card
+## Keying state on the server's name
 
-With `url: 'http://localhost:3000/mcp'` in the `card` builder, every client on the LAN is told to connect to itself. Use the `endpointUrl` the builder is given, which is the URL this client reached.
-
-```ts
-import { createServerCard, discoveryMiddleware } from '@cubicecho/mcp-discovery';
-
-export const discovery = discoveryMiddleware(() => [
-  {
-    path: '/mcp',
-    identifier: 'urn:air:example.com:mcp:weather',
-    card: ({ endpointUrl }) =>
-      createServerCard({
-        name: 'com.example/weather',
-        version: '1.2.0',
-        description: 'Weather forecasts.',
-        remotes: [{ type: 'streamable-http', url: endpointUrl }],
-      }),
-  },
-]);
-```
-
-## Using the middleware behind a TLS-terminating proxy
-
-The scheme comes from the socket, and `X-Forwarded-Proto` is not read, so every URL in the documents says `http://`. Serve fixed documents built from the public URL: [Fixed public URLs](serving.md#fixed-public-urls).
-
-## Mounting the middleware under a path or behind auth
-
-`app.use('/api', discoveryMiddleware(...))` answers at `/api/.well-known/ai-catalog.json`, where `discover` doesn't look, and its URLs lack `/api`. Behind an auth guard, clients get the guard's 401. Mount it at the root before any guard, and put the prefix in the endpoint's `path`: `path: '/api/mcp'`.
-
-## Expecting a bad card to fail at startup
-
-The middleware runs `card` per request, so an over-long description or a bad name throws only when someone asks for the card. The catalog still lists the server, and clients see it in `failures`. Build the card once at startup, or in a test, to fail early.
-
-```ts
-import { createServerCard } from '@cubicecho/mcp-discovery';
-
-export const weatherCard = (url: string) =>
-  createServerCard({
-    name: 'com.example/weather',
-    version: '1.2.0',
-    description: 'Weather forecasts.',
-    remotes: [{ type: 'streamable-http', url }],
-  });
-
-weatherCard('http://localhost/mcp'); // throws here when a field is invalid
-```
+Two machines running the same server both say `serverInfo.name: 'skills'`, so state keyed on it merges them. Key on `LanServer.key`, the instance name, which is unique on the network.
 
 ## Advertising HTTPS without tls
 
-`tls` defaults to `false`, so finders build `http://` URLs for the HTTPS port and can't read the catalog.
+`tls` defaults to `false`, so finders build `http://` URLs for the HTTPS port and can't ask it anything.
 
 ```ts
 import { advertise } from '@cubicecho/mcp-discovery/mdns';
@@ -102,29 +58,25 @@ await advertise({ name: 'Skills on nas', port: 3443, tls: true });
 
 ## Advertising a server bound to localhost, or before listen
 
-mDNS announces the machine's LAN address, so a server bound to `127.0.0.1` is found and can't be reached. A watcher that reads the catalog before the server listens tries again only at its next refresh. Listen on `0.0.0.0` and advertise in the `listen` callback, as in [Advertise](mdns.md#advertise).
+mDNS announces the machine's LAN address, so a server bound to `127.0.0.1` is found and can't be reached. A watcher that asks the endpoint before the server listens tries again only at its next refresh. Listen on `0.0.0.0` and advertise in the `listen` callback, as in [Advertise](mdns.md#advertise).
 
-## Letting one host end a loop over findHosts
+## Letting one endpoint end a loop over findEndpoints
 
-`discoverCatalog` rejects when a host's catalog can't be read, and any software can advertise `_mcp._tcp`, so without a `try` one such host hides the ones after it.
+`discoverServer` rejects when an endpoint doesn't answer, and any software can advertise `_mcp._tcp`, so without a `try` one such endpoint hides the ones after it.
 
 ```ts
-import { type Discovery, discoverCatalog } from '@cubicecho/mcp-discovery';
-import { findHosts } from '@cubicecho/mcp-discovery/mdns';
+import { type DiscoveredServer, discoverServer } from '@cubicecho/mcp-discovery';
+import { findEndpoints } from '@cubicecho/mcp-discovery/mdns';
 
-const hosts = await findHosts();
-const results = await Promise.allSettled(hosts.map((host) => discoverCatalog(host.catalogUrl)));
-const discoveries: Discovery[] = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
-console.log(discoveries.length);
+const endpoints = await findEndpoints();
+const results = await Promise.allSettled(endpoints.map((endpoint) => discoverServer(endpoint.url)));
+const servers: DiscoveredServer[] = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+console.log(servers.length);
 ```
-
-## Giving two endpoints on a host the same card name
-
-`watchServers` keys servers `<instance name>/<card name>`, so of two cards with one name on a host only the last in the catalog is reported. Give each endpoint its own name: `com.example.notes/team`, `com.example.notes/personal`.
 
 ## Deleting a server's settings on onDown
 
-`onDown` also fires when a reboot drops the host, and when a card fails to load several reads in a row. Mark the server offline and keep its settings; `onUp` reports it again under the same `key`.
+`onDown` also fires when a reboot drops the endpoint, and when it fails to answer several reads in a row. Mark the server offline and keep its settings; `onUp` reports it again under the same `key`.
 
 ## Rejecting from an async watch handler
 

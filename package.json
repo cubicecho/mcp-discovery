@@ -1,14 +1,12 @@
 {
   "name": "@cubicecho/mcp-discovery",
   "version": "0.8.0",
-  "description": "Advertise and discover MCP servers: Server Cards, AI Catalogs, serving them over HTTP, and finding them from a client.",
+  "description": "Advertise and discover MCP servers: mDNS announces each endpoint, and server/discover says what it is.",
   "keywords": [
     "mcp",
     "model-context-protocol",
     "discovery",
-    "server-card",
-    "ai-catalog",
-    "well-known",
+    "server-discover",
     "mdns",
     "typescript"
   ],

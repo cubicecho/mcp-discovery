@@ -1,6 +1,7 @@
 # Plan: mDNS says an endpoint exists; the server describes itself
 
-Status: proposed, not started.
+Status: phase 1 done on `feat/discover-endpoints` (2026-12), waiting on `@cubicecho/discovery-core` 1.3.0
+for its release. Phases 2 to 5 not started.
 
 ## Why
 
@@ -128,8 +129,21 @@ in an AI Catalog would be the way. That belongs in agent-router, or in an agent-
 
 ## Phases
 
-1. **mcp-discovery:** `discoverServer` with the `initialize` fallback, the new TXT record, per-endpoint `advertise`,
-   `watchServers` on `server/discover`, reading version 1 for one release; remove the card and catalog code and docs.
+1. **mcp-discovery (done):** `discoverServer` with the `initialize` fallback, the new TXT record, per-endpoint
+   `advertise`, `watchServers` on `server/discover`, reading version 1 for one release; remove the card and catalog
+   code and docs. How it landed, where it differs from the sketch above:
+   - `discoverServer(url, overrides?, options?)` takes fetch settings and `{ headers, signal, fetch }`. It falls back
+     to `initialize` on a JSON-RPC error and on HTTP 400, 404 or 405, and ends the session with a `DELETE`. A 401 or
+     403 rejects with `DocumentFetchError` carrying that status.
+   - `advertise` takes `requiredHeaders`, not `headers`. `findEndpoints` returns `McpEndpoint` (discovery-core's
+     found host plus `url`), with the header names in `txt.requiredHeaders`.
+   - `LanServer` is `{ key, endpoint, discovered, connection: { url, requiredHeaders } }`; `discovered` is null
+     when the endpoint answered 401 or 403. `createServerFinder` takes `ownInstanceNames`.
+   - Version 1 reading needed no catalog code: a version 1 record's `path` is the host's main endpoint, so it is
+     read as one endpoint and `catalog` is ignored. A new watcher therefore sees a version 1 server (asked with
+     `server/discover`, then `initialize`) instead of ignoring it. Watchers still move first, since an old watcher
+     can't read a version 2 server.
+   - The watch asks every endpoint again each `refreshMs`, and does not yet cache by `ttlMs`.
 2. **Watchers:** mcp-router and ai-router.
 3. **Servers:** each announces per endpoint and drops its card. Move each to SDK 2.x, in its own change, so
    `server/discover` and `extensions` are answered natively.

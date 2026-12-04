@@ -1,68 +1,101 @@
-# Discover the servers on a known host
+# Ask a server what it is
 
-Reads a host's AI Catalog and every Server Card in it, with a typed error for each card that couldn't be read.
+`discoverServer` asks an MCP endpoint whose URL you know what it is: its name, version, protocol versions, capabilities and instructions. It works without mDNS; [`watchServers`](watching-servers.md) calls it for every endpoint it finds.
+
+- [Discover a server](#discover-a-server)
+- [Older servers](#older-servers)
+- [Servers that want credentials](#servers-that-want-credentials)
+- [Extensions](#extensions)
+- [Errors, limits and cancelling](#errors-limits-and-cancelling)
+
+## Discover a server
 
 ```ts
-import { cardConnection, discover } from '@cubicecho/mcp-discovery';
+import { discoverServer } from '@cubicecho/mcp-discovery';
 
-const { servers, failures } = await discover('https://mcp.example.com');
-
-for (const { card, cardUrl } of servers) {
-  const connection = cardConnection(card);
-  console.log(card.name, connection?.url ?? 'no usable endpoint', cardUrl ?? 'inline');
-}
-for (const { entry, error } of failures) {
-  console.warn(entry.identifier, error.message);
-}
+const server = await discoverServer('http://nas.local:3000/mcp');
+console.log(server.serverInfo.name, server.serverInfo.version);
+console.log(server.protocolVersions, server.capabilities, server.instructions);
 ```
 
-`discover` takes an origin and ignores any path on it. When the catalog is somewhere else, such as an mDNS host's `catalogUrl`, use `discoverCatalog(catalogUrl)`, which returns the same thing.
+It POSTs `server/discover` (MCP 2026-07-28), with the `MCP-Protocol-Version` and `Mcp-Method` headers and the protocol version, `clientInfo` and client capabilities in `_meta`. The answer may come as JSON or as a server-sent event stream. A server on `@modelcontextprotocol/server` 2.x answers it on its own: nothing in this package serves anything.
 
-Only Server Card entries are read, and nested catalogs are not followed. Entries of other types are in the returned `catalog.entries`.
+`ttlMs` is how long the server says its answer may be reused, or `null` when it didn't say. Tools, resources and prompts are not in the answer; list them over a connection.
 
-## Errors
+## Older servers
 
-`discover` and `discoverCatalog` reject when the catalog itself can't be read. A card that can't be read goes in `failures`, and the rest still come back. Both use the same classes:
+A server that doesn't take `server/discover`, answering with a JSON-RPC error or with HTTP 400, 404 or 405, is asked with `initialize` instead. The session that opens is ended at once with a `DELETE`. Then:
+
+- `method` is `'initialize'` rather than `'server/discover'`;
+- `protocolVersions` holds the one version it negotiated;
+- `ttlMs` is `null`.
+
+`DiscoveryMethod` names both values. Nothing else differs, so most callers never look.
+
+## Servers that want credentials
+
+An endpoint that wants a key before it answers says 401 or 403. That rejects with a `DocumentFetchError` whose `status` is that code. Pass the header in the third argument once a person has supplied it:
 
 ```ts
-import { DocumentFetchError, discover, InvalidDocumentError } from '@cubicecho/mcp-discovery';
+import { DocumentFetchError, discoverServer } from '@cubicecho/mcp-discovery';
 
+const url = 'http://nas.local:3000/mcp';
 try {
-  await discover('http://nas.local:3000');
+  await discoverServer(url);
 } catch (error) {
-  if (error instanceof DocumentFetchError) {
-    console.error('unreachable, or an error status:', error.source, error.status); // null when no response arrived
-  } else if (error instanceof InvalidDocumentError) {
-    console.error('not JSON, or not a valid 1.x catalog:', error.message);
-  } else {
-    throw error;
+  const wantsKey = error instanceof DocumentFetchError && (error.status === 401 || error.status === 403);
+  if (wantsKey) {
+    const server = await discoverServer(url, {}, { headers: { 'X-Api-Key': process.env.SKILLS_KEY ?? '' } });
+    console.log(server.serverInfo.name);
   }
 }
 ```
 
-## Limits, cancelling and headers
+The header names an endpoint needs come from its mDNS record ([`requiredHeaders`](mdns.md#the-txt-record)). A server should let `server/discover` through without a key, since a client must learn what it is before it has one.
 
-Every fetch, the catalog's and each card's, is bounded in time and size by `FETCH_DEFAULTS`. The second argument changes the limits; the third takes an abort signal and a `fetch`:
+## Extensions
+
+`serverExtensions` reads `capabilities.extensions`: each extension a server declares, by identifier, with its settings.
 
 ```ts
-import { discover } from '@cubicecho/mcp-discovery';
+import { discoverServer, serverExtensions } from '@cubicecho/mcp-discovery';
+
+const server = await discoverServer('http://nas.local:3000/mcp');
+for (const [id, settings] of Object.entries(serverExtensions(server))) {
+  console.log(id, settings);
+}
+```
+
+It is empty when the server declares none, as every server answering only `initialize` on an SDK before 2.x does.
+
+## Errors, limits and cancelling
+
+| Rejects with | When |
+| --- | --- |
+| `DocumentFetchError` | The endpoint can't be reached, times out, sends too much, or answers an error status (a 400, 404 or 405 only when `initialize` gets one too). `status` is `null` when no response arrived |
+| `InvalidDocumentError` | The body holds no JSON-RPC answer, the answer isn't a discover or initialize result, or `initialize` is refused |
+
+Both extend `DiscoveryError`. Each request is bounded by `FETCH_DEFAULTS`; the second argument changes `timeoutMs` and `maxDocumentBytes`, and the third takes headers, an abort signal and a `fetch`:
+
+```ts
+import { discoverServer } from '@cubicecho/mcp-discovery';
 
 const controller = new AbortController();
-const discovery = await discover(
-  'https://mcp.example.com',
+const server = await discoverServer(
+  'http://nas.local:3000/mcp',
   { timeoutMs: 2000, maxDocumentBytes: 64 * 1024 },
   {
     signal: controller.signal,
-    fetch: (url, init) => {
+    fetch: (input, init) => {
       const headers = new Headers(init?.headers);
       headers.set('User-Agent', 'my-client');
-      return fetch(url, { ...init, headers });
+      return fetch(input, { ...init, headers });
     },
   },
 );
-console.log(discovery.servers.length);
+console.log(server.serverInfo.name);
 ```
 
-A replacement `fetch` passes `init` on, as above: it carries the abort signal that enforces the timeout.
+A replacement `fetch` passes `init` on, as above: it carries the body, the method and the abort signal that enforces the timeout.
 
-A card is unauthenticated and advisory. Don't base a security decision on what it says.
+What a server says of itself is unauthenticated. Decide what to connect to by your own policy, not by its name.

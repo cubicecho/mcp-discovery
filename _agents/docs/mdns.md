@@ -1,60 +1,52 @@
-# Advertise and find hosts on the LAN
+# Advertise and find endpoints on the LAN
 
-Announces an MCP host over mDNS as an `_mcp._tcp` service, and finds the hosts others announce. mDNS says where a host is, and the host's AI Catalog says what it serves.
+Announces each MCP endpoint over mDNS as an `_mcp._tcp` service, and finds the endpoints others announce. mDNS says where an endpoint is, and the endpoint says what it is: [`discoverServer`](discovering.md).
 
 This needs `bonjour-service`, and a container needs the host's network: see [Install](01-install.md#docker).
 
 - [Advertise](#advertise)
 - [Follow a setting](#follow-a-setting)
-- [Find hosts once](#find-hosts-once)
-- [Watch hosts](#watch-hosts)
+- [Find endpoints once](#find-endpoints-once)
+- [Watch endpoints](#watch-endpoints)
 - [The TXT record](#the-txt-record)
 
 ## Advertise
 
-Serve the catalog first (see [Serving](serving.md)), listen on the LAN, then advertise:
+Serve your MCP endpoints, listen on the LAN, then advertise each endpoint under its own instance name:
 
 ```ts
 import { createServer } from 'node:http';
 import { hostname } from 'node:os';
-import { airIdentifier, createServerCard, discoveryMiddleware, hostSlug } from '@cubicecho/mcp-discovery';
+import { hostSlug } from '@cubicecho/mcp-discovery';
 import { advertise } from '@cubicecho/mcp-discovery/mdns';
 
 const port = 3000;
 const instance = hostSlug(hostname());
-const discovery = discoveryMiddleware(() => [
-  {
-    path: '/mcp',
-    identifier: airIdentifier(`${instance}.skills`, 'skills'),
-    card: ({ endpointUrl }) =>
-      createServerCard({
-        name: `com.example.skills.${instance}/skills`,
-        version: '1.0.0',
-        description: 'Skills for agents.',
-        remotes: [{ type: 'streamable-http', url: endpointUrl }],
-      }),
-  },
-]);
-const server = createServer((request, response) => {
-  discovery(request, response, () => response.writeHead(404).end());
-});
+
+// Your MCP endpoints, at /mcp and /mcp/admin, go in this handler.
+const server = createServer((_request, response) => response.writeHead(404).end());
 
 server.listen(port, '0.0.0.0', async () => {
-  const advertisement = await advertise({ name: `Skills on ${instance}`, port });
+  const advertisements = await Promise.all([
+    advertise({ name: `Skills on ${instance}`, port }),
+    advertise({ name: `Skills admin on ${instance}`, port, path: '/mcp/admin', requiredHeaders: ['X-Api-Key'] }),
+  ]);
   process.once('SIGTERM', async () => {
-    await advertisement.stop();
+    await Promise.all(advertisements.map((advertisement) => advertisement.stop()));
     process.exit(0);
   });
 });
 ```
 
-`name` is the instance name, unique on the network. Await `stop()` before exiting, because it sends the goodbye that makes watchers drop the host at once.
-
-`advertise` rejects with `AdvertiseError` when the announcement doesn't go out in time, most often because the name is taken. Socket errors after that go to `onError`, or to process warnings when it is unset. Set `path` when the main endpoint isn't `/mcp`, and `catalogPath` when the catalog isn't at the well-known path; each starts with a single `/`. Set `tls: true` on an HTTPS server.
+- `name` is the instance name, unique on the network. A watcher keys each server on it.
+- `path` defaults to `/mcp` and must start with a single `/`. Set `tls: true` on an HTTPS server.
+- `requiredHeaders` names the headers a client must send, never their values: the announcement is public. A name that isn't a valid HTTP header name throws.
+- `advertise` rejects with `AdvertiseError` when the announcement doesn't go out in time, most often because the name is taken. Socket errors after that go to `onError`, or to process warnings when it is unset.
+- Await `stop()` before exiting: it sends the goodbye that makes watchers drop the endpoint at once. Every advertisement shares the process's one responder, so stopping one leaves the others resolvable.
 
 ## Follow a setting
 
-`createAdvertiser` starts and stops the announcement as a setting changes. A failure is logged rather than thrown, and the next `sync()` tries again.
+`createAdvertiser` starts and stops one announcement as a setting changes. A failure is logged rather than thrown, and the next `sync()` tries again. Make one per endpoint.
 
 ```ts
 import { createAdvertiser } from '@cubicecho/mcp-discovery/mdns';
@@ -63,7 +55,7 @@ const settings = { mdns: true, port: 3000 };
 
 const advertiser = createAdvertiser({
   isWanted: () => settings.mdns,
-  options: () => ({ name: 'Skills on nas', port: settings.port }),
+  options: () => ({ name: 'Skills on nas', port: settings.port, path: '/mcp' }),
   log: (message) => console.log(message),
 });
 
@@ -71,34 +63,34 @@ await advertiser.sync(); // after listen, and after every change to the setting
 await advertiser.close(); // on shutdown
 ```
 
-`options` is read only when an announcement starts. After changing the port or name of a running one, call `close()` and then `sync()`.
+`options` is read only when an announcement starts. After changing the port, name or path of a running one, call `close()` and then `sync()`.
 
-## Find hosts once
+## Find endpoints once
 
 ```ts
-import { discoverCatalog } from '@cubicecho/mcp-discovery';
-import { findHosts } from '@cubicecho/mcp-discovery/mdns';
+import { discoverServer } from '@cubicecho/mcp-discovery';
+import { findEndpoints } from '@cubicecho/mcp-discovery/mdns';
 
-for (const host of await findHosts({ browseMs: 2000 })) {
+for (const endpoint of await findEndpoints({ browseMs: 2000 })) {
   try {
-    const { servers } = await discoverCatalog(host.catalogUrl);
-    console.log(host.name, servers.map(({ card }) => card.name));
+    const server = await discoverServer(endpoint.url);
+    console.log(endpoint.name, server.serverInfo.name, endpoint.txt.requiredHeaders);
   } catch (error) {
-    console.warn(host.name, error);
+    console.warn(endpoint.name, error);
   }
 }
 ```
 
-`findHosts` always listens for the whole `browseMs`. Any software can advertise `_mcp._tcp`, so catch per host: one without a readable catalog must not end the loop.
+`findEndpoints` always listens for the whole `browseMs`, and gives one `McpEndpoint` per advertised instance: its `name`, `url`, `origin`, `host`, `port`, `addresses` and parsed `txt`. Any software can advertise `_mcp._tcp`, so catch per endpoint: one that doesn't answer must not end the loop.
 
-## Watch hosts
+## Watch endpoints
 
 ```ts
-import { watchHosts } from '@cubicecho/mcp-discovery/mdns';
+import { watchEndpoints } from '@cubicecho/mcp-discovery/mdns';
 
-const watch = await watchHosts({
-  onUp: (host) => console.log('up or changed', host.name, host.endpointUrl, host.catalogUrl),
-  onDown: (host) => console.log('down', host.name),
+const watch = await watchEndpoints({
+  onUp: (endpoint) => console.log('up or changed', endpoint.name, endpoint.url),
+  onDown: (endpoint) => console.log('down', endpoint.name),
   onError: (error) => console.warn(error),
 });
 
@@ -106,15 +98,17 @@ console.log(watch.hosts());
 await watch.stop();
 ```
 
-To get servers rather than hosts, use [`watchServers`](watching-servers.md).
+`hosts()` lists the endpoints known now. To get servers, each asked what it is, use [`watchServers`](watching-servers.md).
 
 ## The TXT record
 
 | Key | Value | When it is missing |
 | --- | --- | --- |
-| `txtvers` | `1` | Ignored |
-| `path` | Path of the main endpoint | `/mcp` |
-| `catalog` | Path of the AI Catalog | `/.well-known/ai-catalog.json` |
+| `txtvers` | `2` | Ignored |
+| `path` | Path of the streamable-HTTP endpoint | `/mcp` |
 | `tls` | `1` for HTTPS | HTTP |
+| `headers` | Names of the headers the endpoint needs, comma-separated (`X-Api-Key,X-Workspace`) | None needed |
 
-There is no MCP standard for this layout. When reading, a path that isn't a plain absolute path (`//other-host/x`) is replaced by the default. A host's URLs use its first IPv4 address, or its mDNS name when it announced none, so an HTTPS host's certificate usually has to cover its IP address.
+There is no MCP standard for this layout. When reading, a path that isn't a plain absolute path (`//other-host/x`) is replaced by the default, and a header name that isn't one is dropped. An endpoint's URL uses its first IPv4 address, or its mDNS name when it announced none, so an HTTPS endpoint's certificate usually has to cover its IP address.
+
+A version 1 record, from an older release of this package, also has a `catalog` key. It is ignored, and its `path`, the host's main endpoint, is read as one endpoint with no required headers.

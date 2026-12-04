@@ -13,17 +13,19 @@ npm install bonjour-service   # only for @cubicecho/mcp-discovery/mdns
 
 | Import from | For | Needs bonjour-service |
 | --- | --- | --- |
-| `@cubicecho/mcp-discovery` | Building, serving, fetching and discovering cards and catalogs over HTTP | No |
-| `@cubicecho/mcp-discovery/mdns` | Advertising and finding hosts and servers on the LAN | Yes, when a function is called |
+| `@cubicecho/mcp-discovery` | Asking an MCP endpoint what it is (`discoverServer`), and the errors | No |
+| `@cubicecho/mcp-discovery/mdns` | Advertising endpoints, and finding endpoints and servers on the LAN | Yes, when a function is called |
 
 bonjour-service loads on the first call, so importing `/mdns` without it succeeds and the call then rejects with an error that says to install it. No mDNS function is exported from the root.
+
+Nothing here serves anything over HTTP. A server on `@modelcontextprotocol/server` 2.x answers `server/discover` itself; an older one is asked with `initialize`.
 
 ## Pick a page
 
 | The app | Reads |
 | --- | --- |
-| Is an MCP server that wants to be found | [Server cards](server-cards.md), [Serving](serving.md), then [mDNS](mdns.md) for the LAN |
-| Connects to the servers of a host it knows | [Discovering](discovering.md) |
+| Is an MCP server that wants to be found on the LAN | [mDNS](mdns.md) |
+| Knows a server's URL and wants to know what it is | [Discovering](discovering.md) |
 | Links servers on the LAN as they come and go | [Watching servers](watching-servers.md) |
 | Already uses graphql-mdns-discovery | [Beside graphql-mdns-discovery](beside-graphql-mdns-discovery.md) |
 
@@ -31,7 +33,7 @@ Read [common mistakes](common-mistakes.md) in every case: most of them fail sile
 
 ## Docker
 
-mDNS needs multicast, which Docker's default bridge network drops. A container that advertises or browses runs on the host's network. HTTP serving and discovery need nothing special.
+mDNS needs multicast, which Docker's default bridge network drops. A container that advertises or browses runs on the host's network. `discoverServer` needs nothing special.
 
 ```yaml
 services:
