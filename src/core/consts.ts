@@ -34,12 +34,6 @@ export const META_SERVER_INFO = 'io.modelcontextprotocol/serverInfo';
 /** HTTP 400 Bad Request: what a stateful older server answers a request that has no session. */
 export const HTTP_BAD_REQUEST = 400;
 
-/** HTTP 401 Unauthorized. */
-export const HTTP_UNAUTHORIZED = 401;
-
-/** HTTP 403 Forbidden. */
-export const HTTP_FORBIDDEN = 403;
-
 /** HTTP 404 Not Found. */
 export const HTTP_NOT_FOUND = 404;
 
