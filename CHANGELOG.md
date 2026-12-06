@@ -1,3 +1,10 @@
+# [0.10.0](https://github.com/cubicecho/mcp-discovery/compare/v0.9.0...v0.10.0) (2026-12-06)
+
+
+### Features
+
+* **mdns:** reuse a server's answer until its ttlMs runs out ([21739ec](https://github.com/cubicecho/mcp-discovery/commit/21739ec57f9e436d6384e410bb87a9d1e3b1690b))
+
 # [0.9.0](https://github.com/cubicecho/mcp-discovery/compare/v0.8.0...v0.9.0) (2026-12-04)
 
 
