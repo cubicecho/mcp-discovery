@@ -214,9 +214,8 @@ What the router does with it (phase 3):
   Auto-linking means trusting the LAN with the tools your agents see, the same trust
   `SECURE_LOCAL_NET` expresses. A name allowlist limits accidents but stops no attacker.
 
-Open (for the router's SPECS.md): auto-link on or off by default; whether the default
-allowlist is `io.github.cubicecho.*` (our own servers) or everything; whether mDNS advertising
-is on by default.
+Settled in mcp-router's SPECS.md (Phase 7): a router never links a server by itself; it offers
+each one, which the user adds or dismisses. mDNS advertising is off by default, watching on.
 
 Rules for any server that advertises:
 
@@ -314,6 +313,21 @@ It runs fine next to Avahi on port 5353 (checked on Linux, 2026-11-05).
 - [x] Publish discovery-core 0.1.0 (manual first publish, then `npm trust`), then refresh this
       repo's `package-lock.json` against it
 
+### Phase 3 — the routers (closed 2026-12-05)
+
+The card and middleware items first planned here were dropped with the cards (phase 4). What the routers do is
+recorded in their own specs: mcp-router's SPECS.md, "Phase 7 — LAN discovery".
+
+- [x] Router decisions carried into mcp-router's SPECS.md: instance-id naming (`settings.instanceId`), and what a
+      router announces
+- [x] Auto-link defaults settled there: a router never adds a server by itself, it offers each one to add (and
+      to dismiss). `lanAdvertise` is off by default, `lanDiscovery` on
+- [x] mcp-router watches the LAN and offers what it finds, with a "Found on your network" card (its D2, D3)
+- [x] Tried on the LAN, 2026-11-05: mcp-skills-manager advertised, the router offered it, an agent saw its tools
+      through the router (its D4)
+- [x] mcp-router announces each endpoint and watches by endpoint, on 0.9 (its D5)
+- [x] ai-router on 0.10: announces `/mcp`, watches by endpoint, no longer serves cards (ai-router#102)
+
 ### Phase 4 — mDNS presence (2026-12, [`plan-mdns-presence.md`](plan-mdns-presence.md))
 
 - [x] `client/`: `discoverServer` (`server/discover`, the `initialize` fallback, the session
@@ -325,19 +339,8 @@ It runs fine next to Avahi on port 5353 (checked on Linux, 2026-11-05).
       `ownInstanceNames`
 - [x] Removed `card/`, `catalog/`, `serve/`, the card fixtures and their docs
 - [x] Release: 0.9.0, on `@cubicecho/discovery-core` 1.4.0
-- [ ] Drop version 1 reading (the plan's phase 4)
-
-### Phase 3 — mcp-router
-
-*The card and middleware items here are superseded by the plan's phases 2 and 3.*
-
-- [ ] Carry the router decisions above (public by default, instance-id naming) into
-      mcp-router's SPECS.md
-- [ ] Settle the open auto-link defaults above
-- [ ] Router: `discoveryMiddleware` for the aggregate, every server and every workspace;
-      `Link` header; `advertise` behind a setting
-- [ ] Router: `watchServers` and the auto-link policy above; linked servers kept in step
-- [ ] Router UI: "On your network" list (linked, offline, needs a token, skipped)
-- [ ] mcp-skills-manager: `discoveryMiddleware` for its endpoints, and `advertise`
-- [ ] Try it on the LAN: skills server and router on two machines, the router links the skills
-      server, an agent sees its tools through the router
+- [x] Watch caches each answer for its `ttlMs` (0.10.0)
+- [x] TXT list helpers, `isCredentialsRefusal` and the multi-endpoint advertiser moved to discovery-core 1.5.0
+- [ ] The servers still announcing version 1 move to 0.9 or later, announcing only: mcp-ragdown,
+      mcp-skills-manager, mcp-zeromem, claude-server, task_server-pool, min-agent
+- [ ] Then drop version 1 reading (the plan's phase 4)
