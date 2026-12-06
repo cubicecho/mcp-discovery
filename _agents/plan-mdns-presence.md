@@ -142,7 +142,8 @@ in an AI Catalog would be the way. That belongs in agent-router, or in an agent-
      read as one endpoint and `catalog` is ignored. A new watcher therefore sees a version 1 server (asked with
      `server/discover`, then `initialize`) instead of ignoring it. Watchers still move first, since an old watcher
      can't read a version 2 server.
-   - The watch asks every endpoint again each `refreshMs`, and does not yet cache by `ttlMs`.
+   - The watch asks every endpoint again each `refreshMs`. Since 2026-12-05 it reuses an answer until its `ttlMs` runs
+     out, unless the endpoint's record changed; the expiry is checked on each refresh, not on a timer of its own.
 2. **Watchers:** mcp-router and ai-router.
 3. **Servers:** each announces per endpoint and drops its card. Move each to SDK 2.x, in its own change, so
    `server/discover` and `extensions` are answered natively.
