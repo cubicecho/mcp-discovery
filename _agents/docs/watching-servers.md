@@ -57,7 +57,7 @@ process.once('SIGTERM', async () => {
 
 ## When endpoints are asked
 
-An endpoint is asked when it appears or changes its mDNS record, and again every `refreshMs`. `ttlMs` doesn't change that. `watch.refresh()` asks every endpoint now. The second argument sets `refreshMs`, and the third sets the fetch limits:
+An endpoint is asked when it appears or changes its mDNS record, and again every `refreshMs`. An answer with a `ttlMs` is reused until that runs out: a refresh before then, `watch.refresh()` included, asks nothing, unless the endpoint's record or address changed. An answer without one (after `initialize`) and a 401 or 403 are never reused. The second argument sets `refreshMs`, and the third sets the fetch limits:
 
 ```ts
 import { watchServers } from '@cubicecho/mcp-discovery/mdns';
