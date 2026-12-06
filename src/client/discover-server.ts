@@ -16,10 +16,8 @@ import {
   CLIENT_NAME,
   DISCOVER_PROTOCOL_VERSION,
   HTTP_BAD_REQUEST,
-  HTTP_FORBIDDEN,
   HTTP_METHOD_NOT_ALLOWED,
   HTTP_NOT_FOUND,
-  HTTP_UNAUTHORIZED,
   INITIALIZE_PROTOCOL_VERSION,
   MCP_ACCEPT,
   META_CLIENT_CAPABILITIES,
@@ -43,9 +41,6 @@ const CLIENT_VERSION = '1';
  * stateful older server answers 400 to a request without a session, and some answer 404 or 405.
  */
 const FALLBACK_STATUSES: ReadonlySet<number> = new Set([HTTP_BAD_REQUEST, HTTP_NOT_FOUND, HTTP_METHOD_NOT_ALLOWED]);
-
-/** HTTP statuses with which an endpoint says it wants credentials before it says what it is. */
-const CREDENTIALS_STATUSES: ReadonlySet<number> = new Set([HTTP_UNAUTHORIZED, HTTP_FORBIDDEN]);
 
 /** How a server names itself. */
 export const implementationSchema = z.looseObject({
@@ -269,14 +264,4 @@ export function serverExtensions(
   server: DiscoveredServer,
 ): Readonly<Record<string, Readonly<Record<string, unknown>>>> {
   return server.capabilities.extensions ?? {};
-}
-
-/**
- * Whether `discoverServer` failed because the endpoint wants credentials before it says what it is.
- *
- * @param error - What `discoverServer` threw.
- * @returns True for a `DocumentFetchError` with status 401 or 403.
- */
-export function isCredentialsRefusal(error: unknown): boolean {
-  return error instanceof DocumentFetchError && CREDENTIALS_STATUSES.has(error.status ?? 0);
 }

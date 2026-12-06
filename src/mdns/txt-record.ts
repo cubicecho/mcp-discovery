@@ -7,10 +7,14 @@
  */
 
 import {
+  assertHeaderNames,
   assertLocalPaths,
   FLAG_ON,
+  HEADER_NAME_PATTERN,
   readTxtFlag,
+  readTxtList,
   readTxtPath,
+  TXT_LIST_SEPARATOR,
   TXT_TLS_KEY,
   TXT_VERSION_KEY,
 } from '@cubicecho/discovery-core/mdns';
@@ -23,12 +27,6 @@ const TXT_VERSION = '2';
 
 /** The endpoint path assumed when a record names none, and advertised when none is given. */
 export const DEFAULT_ENDPOINT_PATH = '/mcp';
-
-/** What separates the header names in the `headers` value. */
-const HEADER_SEPARATOR = ',';
-
-/** An HTTP header name: an RFC 9110 token. */
-const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
 /** The keys of the TXT record. */
 const TxtKey = { Version: TXT_VERSION_KEY, Path: 'path', Tls: TXT_TLS_KEY, Headers: 'headers' } as const;
@@ -53,35 +51,15 @@ export interface McpTxtRecord {
  */
 export function buildTxtRecord(record: McpTxtRecord): Record<string, string> {
   assertLocalPaths([record.path]);
-  const invalidName = record.requiredHeaders.find((name) => HEADER_NAME.test(name) === false);
-  if (invalidName !== undefined) {
-    throw new Error(`"${invalidName}" is not an HTTP header name`);
-  }
+  assertHeaderNames(record.requiredHeaders);
   const txt: Record<string, string> = { [TxtKey.Version]: TXT_VERSION, [TxtKey.Path]: record.path };
   if (record.tls) {
     txt[TxtKey.Tls] = FLAG_ON;
   }
   if (record.requiredHeaders.length > 0) {
-    txt[TxtKey.Headers] = record.requiredHeaders.join(HEADER_SEPARATOR);
+    txt[TxtKey.Headers] = record.requiredHeaders.join(TXT_LIST_SEPARATOR);
   }
   return txt;
-}
-
-/**
- * The header names a record lists, leaving out anything that isn't one.
- *
- * @param txt - The decoded record.
- * @returns The names, in the order given.
- */
-function readHeaderNames(txt: Readonly<Record<string, unknown>> | undefined): string[] {
-  const value = txt?.[TxtKey.Headers];
-  if (typeof value !== 'string') {
-    return [];
-  }
-  return value
-    .split(HEADER_SEPARATOR)
-    .map((name) => name.trim())
-    .filter((name) => HEADER_NAME.test(name));
 }
 
 /**
@@ -98,6 +76,6 @@ export function parseTxtRecord(txt: Readonly<Record<string, unknown>> | undefine
   return {
     path: readTxtPath(txt, TxtKey.Path, DEFAULT_ENDPOINT_PATH),
     tls: readTxtFlag(txt, TxtKey.Tls),
-    requiredHeaders: readHeaderNames(txt),
+    requiredHeaders: readTxtList(txt, TxtKey.Headers, HEADER_NAME_PATTERN),
   };
 }

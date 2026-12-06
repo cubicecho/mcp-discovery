@@ -4,14 +4,14 @@
  * Kept apart from mDNS so it can be driven, and tested, by anything that reports endpoints.
  */
 
-import type { MdnsSettings } from '@cubicecho/discovery-core';
+import { isCredentialsRefusal, type MdnsSettings } from '@cubicecho/discovery-core';
 import {
   createEntryTracker,
   type EntrySource,
   type EntryWatchHandlers,
   type HostRead,
 } from '@cubicecho/discovery-core/mdns';
-import { type DiscoveredServer, isCredentialsRefusal } from '../client/discover-server.ts';
+import type { DiscoveredServer } from '../client/discover-server.ts';
 import type { McpEndpoint } from './browse.ts';
 
 /** How to connect to a server. */
