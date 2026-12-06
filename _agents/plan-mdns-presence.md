@@ -1,6 +1,8 @@
 # Plan: mDNS says an endpoint exists; the server describes itself
 
-Status: phase 1 done and released in 0.9.0 (2026-12). Phases 2 to 5 not started.
+Status (2026-12-05): phase 1 released in 0.9.0. Phase 2 done: mcp-router and ai-router watch by endpoint. Phase 3
+is under way: the routers announce each endpoint, and six servers still announce version 1. Phases 4 and 5 not
+started.
 
 ## Why
 
