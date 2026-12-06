@@ -10,6 +10,10 @@ endpoint, and the endpoint describes itself with `server/discover`. The Server C
 Catalog are gone, serving and reading alike. What below rests on them is marked
 *superseded*, and kept as the record of why the package once worked that way.
 
+**Scope (decided 2026-12-05):** MCP servers only. Model providers and agents are discovered by
+[`@cubicecho/provider-discovery`](https://github.com/cubicecho/provider-discovery), built on the same
+discovery-core, rather than by renaming this package to `ai-discovery` (issue #3, closed).
+
 ## What the standards say (as of 2026-11)
 
 | Mechanism | Status | Scope | Used here for |
@@ -320,7 +324,7 @@ It runs fine next to Avahi on port 5353 (checked on Linux, 2026-11-05).
       instance name, `discovered: null` for a 401 or 403; `createServerFinder` takes
       `ownInstanceNames`
 - [x] Removed `card/`, `catalog/`, `serve/`, the card fixtures and their docs
-- [ ] Release, once `@cubicecho/discovery-core` 1.3.0 (with `fetchText`) is out
+- [x] Release: 0.9.0, on `@cubicecho/discovery-core` 1.4.0
 - [ ] Drop version 1 reading (the plan's phase 4)
 
 ### Phase 3 — mcp-router

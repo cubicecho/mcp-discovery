@@ -1,7 +1,6 @@
 # Plan: mDNS says an endpoint exists; the server describes itself
 
-Status: phase 1 done on `feat/discover-endpoints` (2026-12), waiting on `@cubicecho/discovery-core` 1.3.0
-for its release. Phases 2 to 5 not started.
+Status: phase 1 done and released in 0.9.0 (2026-12). Phases 2 to 5 not started.
 
 ## Why
 
