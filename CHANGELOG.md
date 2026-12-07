@@ -1,3 +1,10 @@
+## [0.10.1](https://github.com/cubicecho/mcp-discovery/compare/v0.10.0...v0.10.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** take @cubicecho/discovery-core 1.6.0 ([09eed57](https://github.com/cubicecho/mcp-discovery/commit/09eed570b17189cddfe160257768caf8c7a0342f))
+
 # [0.10.0](https://github.com/cubicecho/mcp-discovery/compare/v0.9.0...v0.10.0) (2026-12-06)
 
 
