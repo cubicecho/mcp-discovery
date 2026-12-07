@@ -9,6 +9,7 @@
 import {
   assertHeaderNames,
   assertLocalPaths,
+  type DecodedTxt,
   FLAG_ON,
   HEADER_NAME_PATTERN,
   readTxtFlag,
@@ -72,7 +73,7 @@ export function buildTxtRecord(record: McpTxtRecord): Record<string, string> {
  * A version 1 record also names an AI Catalog (`catalog`), which is ignored: its `path` is the host's main
  * endpoint, and is read as this endpoint.
  */
-export function parseTxtRecord(txt: Readonly<Record<string, unknown>> | undefined): McpTxtRecord {
+export function parseTxtRecord(txt: DecodedTxt | undefined): McpTxtRecord {
   return {
     path: readTxtPath(txt, TxtKey.Path, DEFAULT_ENDPOINT_PATH),
     tls: readTxtFlag(txt, TxtKey.Tls),
