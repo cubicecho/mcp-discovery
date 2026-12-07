@@ -2,13 +2,10 @@
  * Keeping a watch for MCP servers in step with a setting that can change while the process runs.
  */
 
-import { toError } from '@cubicecho/discovery-core';
-import { isOwnService } from '@cubicecho/discovery-core/mdns';
+import { serialQueue, toError } from '@cubicecho/discovery-core';
+import { isOwnService, LOG_PREFIX } from '@cubicecho/discovery-core/mdns';
 import type { LanServer, ServerWatchHandlers } from './server-tracker.ts';
 import { type ServerWatch, watchServers } from './watch-servers.ts';
-
-/** What every line this finder logs starts with. */
-const LOG_PREFIX = 'LAN discovery: ';
 
 /** What the finder needs from its host. */
 export interface ServerFinderDeps {
@@ -75,7 +72,7 @@ export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
   const isOffered = deps.isOffered ?? (() => true);
   const found = new Map<string, LanServer>();
   let running: RunningWatch | null = null;
-  let queue: Promise<void> = Promise.resolve();
+  const enqueue = serialQueue();
 
   const serverUp = (server: LanServer): void => {
     const ownPort = deps.ownPort?.() ?? null;
@@ -142,11 +139,6 @@ export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
     if (running === null) {
       await start();
     }
-  };
-
-  const enqueue = (step: () => Promise<void>): Promise<void> => {
-    queue = queue.then(step, step);
-    return queue;
   };
 
   return {
