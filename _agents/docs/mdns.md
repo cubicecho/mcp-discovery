@@ -118,3 +118,5 @@ await watch.stop();
 There is no MCP standard for this layout. When reading, a path that isn't a plain absolute path (`//other-host/x`) is replaced by the default, and a header name that isn't one is dropped. An endpoint's URL uses its first IPv4 address, or its mDNS name when it announced none, so an HTTPS endpoint's certificate usually has to cover its IP address.
 
 A version 1 record, from an older release of this package, also has a `catalog` key. It is ignored, and its `path`, the host's main endpoint, is read as one endpoint with no required headers.
+
+`buildTxtRecord` and `parseTxtRecord` write and read the record, for a host that announces through another responder. `parseTxtRecord` takes a `DecodedTxt`, the record as bonjour-service decodes it, with every value unchecked.
