@@ -2,6 +2,7 @@
  * Keeping a watch for MCP servers in step with a setting that can change while the process runs.
  */
 
+import { toError } from '@cubicecho/discovery-core';
 import { isOwnService } from '@cubicecho/discovery-core/mdns';
 import type { LanServer, ServerWatchHandlers } from './server-tracker.ts';
 import { type ServerWatch, watchServers } from './watch-servers.ts';
@@ -128,7 +129,7 @@ export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
     } catch (error) {
       reports.abort();
       found.clear();
-      deps.log(`${LOG_PREFIX}could not watch: ${error instanceof Error ? error.message : String(error)}`);
+      deps.log(`${LOG_PREFIX}could not watch: ${toError(error).message}`);
     }
   };
 
