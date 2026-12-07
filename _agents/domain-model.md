@@ -83,7 +83,7 @@ a sync turns it off and another turns it back on.
 | A TXT record advertises only absolute local paths and valid header names, and never a header's value | `buildTxtRecord` (`assertLocalPaths`, the header-name check); values have no field |
 | An unsafe path or header name read from the network is dropped for the default | `parseTxtRecord` (`readTxtPath`, `readHeaderNames`) |
 | A finder never offers this process's own endpoints | The self checks in `createServerFinder` (`ownInstanceNames`, and `isOwnService` by port) |
-| A finder runs at most one watch, and nothing a stopped watch reports is kept | The queue and the per-watch `AbortController` in `createServerFinder` |
+| A finder runs at most one watch, and nothing a stopped watch reports is kept | discovery-core's `serialQueue` and the per-watch `AbortController` in `createServerFinder` |
 
 ## Glossary
 
@@ -131,7 +131,7 @@ a sync turns it off and another turns it back on.
 - **HTTP vocabulary:** the methods a discovery sends and the statuses that make it fall back to
   `initialize`. Owner: `HttpMethod`, `HttpStatus` in `src/core/vocabulary.ts`.
 - **discovery-core:** the shared package that holds everything here that is not about MCP:
-  errors, bounded fetching, the mDNS responder and the entry tracker. Owner:
+  errors, bounded fetching, the mDNS responder, the entry tracker, the serial queue and the log prefix. Owner:
   `@cubicecho/discovery-core`.
 
 ## Explain test
