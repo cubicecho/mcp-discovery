@@ -78,14 +78,17 @@ function readAnswer(url: string, text: string, isStream: boolean): Response {
   const messages = isStream ? eventData(text).map(parseOrUndefined) : [parseOrUndefined(text)];
   for (const message of messages) {
     const parsed = responseSchema.safeParse(message);
+    if (!parsed.success) {
+      continue;
+    }
+    const { data } = parsed;
     // A server's own request (a ping, say) can carry the same id; an answer has a result or an error, and no method.
-    const isAnswer =
-      parsed.success &&
-      'method' in parsed.data === false &&
-      ('result' in parsed.data || 'error' in parsed.data) &&
-      (parsed.data.id === CALL_ID || parsed.data.id === null);
+    const isRequest = 'method' in data;
+    const hasOutcome = 'result' in data || 'error' in data;
+    const isForThisCall = data.id === CALL_ID || data.id === null;
+    const isAnswer = !isRequest && hasOutcome && isForThisCall;
     if (isAnswer) {
-      return parsed.data;
+      return data;
     }
   }
   throw new InvalidDocumentError(`${url} did not answer the JSON-RPC call`, url);

@@ -22,7 +22,7 @@ export function withoutTrailingSlashes(pathname: string): string {
  * @returns It without a trailing slash or fragment, or as given when it does not parse.
  */
 function normalized(url: string): string {
-  const isUnparsable = URL.canParse(url) === false;
+  const isUnparsable = !URL.canParse(url);
   if (isUnparsable) {
     return url;
   }
