@@ -1,7 +1,6 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.5.12/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "plugins": ["./no-negation.grit"],
   "files": {
     "ignoreUnknown": true,
     "includes": ["src/**", "tests/**", "*.ts", "*.json", "!.claude"]
