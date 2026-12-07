@@ -4,7 +4,7 @@
 
 import type { MdnsSettings } from '@cubicecho/discovery-core';
 import { type Advertisement, advertiseService, assertInstanceName } from '@cubicecho/discovery-core/mdns';
-import { buildTxtRecord, DEFAULT_ENDPOINT_PATH, MCP_SERVICE_TYPE } from './txt-record.ts';
+import { buildTxtRecord, DEFAULT_ENDPOINT_PATH, MCP_SERVICE_TYPE, type McpTxtRecord } from './txt-record.ts';
 
 /** What to advertise. */
 export interface AdvertiseOptions {
@@ -41,6 +41,17 @@ export interface AdvertiseOptions {
 }
 
 /**
+ * What an endpoint's TXT record holds, with defaults filled in for whatever its options leave out.
+ *
+ * @param options - The endpoint's options.
+ * @returns Its path, TLS flag and required header names.
+ */
+export function announcedRecord(options: AdvertiseOptions): McpTxtRecord {
+  const { path = DEFAULT_ENDPOINT_PATH, tls = false, requiredHeaders = [] } = options;
+  return { path, tls, requiredHeaders };
+}
+
+/**
  * Advertises an MCP endpoint as `_mcp._tcp`, resolving once the announcement has gone out.
  *
  * @param options - The instance name, port, path and required headers.
@@ -58,11 +69,8 @@ export async function advertise(
   options: AdvertiseOptions,
   overrides: Partial<MdnsSettings> = {},
 ): Promise<Advertisement> {
-  const { name, port, path = DEFAULT_ENDPOINT_PATH, tls = false, requiredHeaders = [] } = options;
+  const { name, port, host, onError } = options;
   assertInstanceName(name);
-  const txt = buildTxtRecord({ path, tls, requiredHeaders });
-  return advertiseService(
-    { type: MCP_SERVICE_TYPE, name, port, txt, host: options.host, onError: options.onError },
-    overrides,
-  );
+  const txt = buildTxtRecord(announcedRecord(options));
+  return advertiseService({ type: MCP_SERVICE_TYPE, name, port, txt, host, onError }, overrides);
 }

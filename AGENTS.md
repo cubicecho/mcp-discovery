@@ -34,7 +34,7 @@ an optional one.
 
 | Folder | The concept |
 | --- | --- |
-| `src/core` | MCP facts every other folder shares: protocol versions, headers, `_meta` keys |
+| `src/core` | facts and words every other folder shares: protocol versions, headers, `_meta` keys, HTTP methods and statuses |
 | `src/client` | asking an endpoint what it is: one JSON-RPC call, `server/discover` and the `initialize` fallback |
 | `src/mdns` | advertising endpoints, and finding endpoints and servers on a LAN |
 | `_agents/docs` | pages for agents using the package; they ship with it |
@@ -80,7 +80,8 @@ There are two entry points, and they are the only files that re-export: `src/ind
 ## Pointers
 
 **Read [`_agents/specs.md`](_agents/specs.md) before changing behaviour.** It has the relevant standards, the
-locked decisions, the open questions and the work list.
+locked decisions, the open questions and the work list. The concepts and their names are in
+[`_agents/domain-model.md`](_agents/domain-model.md); keep it current with any change to them.
 
 The generic rules (TypeScript, Biome, doc comments, commits and releases) are in the `cubicecho_typescript`
 skill, the code rules are in the `coding-standards` skill, and the docs rules are in the

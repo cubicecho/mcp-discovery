@@ -30,12 +30,3 @@ export const META_CLIENT_CAPABILITIES = 'io.modelcontextprotocol/clientCapabilit
 
 /** The `_meta` key a discover answer names its server under. */
 export const META_SERVER_INFO = 'io.modelcontextprotocol/serverInfo';
-
-/** HTTP 400 Bad Request: what a stateful older server answers a request that has no session. */
-export const HTTP_BAD_REQUEST = 400;
-
-/** HTTP 404 Not Found. */
-export const HTTP_NOT_FOUND = 404;
-
-/** HTTP 405 Method Not Allowed. */
-export const HTTP_METHOD_NOT_ALLOWED = 405;

@@ -122,7 +122,8 @@ export function serverSource(
     cache.delete(endpoint.name);
     const discovered = await readServer(endpoint);
     const { ttlMs } = discovered;
-    if (ttlMs !== null && ttlMs > 0) {
+    const hasLifetime = ttlMs !== null && ttlMs > 0;
+    if (hasLifetime) {
       cache.set(endpoint.name, { announcement, discovered, expiresAt: now() + ttlMs });
     }
     return discovered;
@@ -152,7 +153,8 @@ export function serverSource(
  *
  * @param handlers - Told about servers coming, changing and going, and about errors.
  * @param readServer - Asks an endpoint what it is.
- * @param [overrides] - mDNS settings to change; `entryFailureLimit` is how many failed reads in a row a server survives.
+ * @param [overrides] - mDNS settings to change; `entryFailureLimit` is how many failed reads in a row a server
+ * survives.
  * @param [now] - The clock, in ms since the epoch, for when a cached answer's `ttlMs` runs out; replaced in tests.
  * @returns The tracker.
  */

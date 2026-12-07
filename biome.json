@@ -1,7 +1,10 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.5.12/schema.json",
-  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "plugins": ["./no-negation.grit"],
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
   "files": {
     "ignoreUnknown": true,
     "includes": ["src/**", "tests/**", "*.ts", "*.json", "!.claude"]
@@ -31,21 +34,87 @@
         "noParameterProperties": "error",
         "noNonNullAssertion": "error",
         "noMagicNumbers": "warn",
-        "useFilenamingConvention": { "level": "error", "options": { "filenameCases": ["kebab-case"] } }
+        "useFilenamingConvention": {
+          "level": "error",
+          "options": {
+            "filenameCases": ["kebab-case"]
+          }
+        }
       },
       "suspicious": {
         "noExplicitAny": "error"
+      },
+      "nursery": {
+        "useNullishCoalescing": "error"
       }
     }
   },
   "overrides": [
     {
       "includes": ["tests/**"],
-      "linter": { "rules": { "style": { "noMagicNumbers": "off" } } }
+      "linter": {
+        "rules": {
+          "style": {
+            "noMagicNumbers": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/**", "!src/mdns/**", "!src/mdns.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "bonjour-service": "An optional peer dependency: reach mDNS through @cubicecho/discovery-core/mdns, from src/mdns/ only.",
+                  "@cubicecho/discovery-core/mdns": "It loads bonjour-service, an optional peer dependency: import it from src/mdns/ only, so the `.` entry loads without it."
+                },
+                "patterns": [
+                  {
+                    "group": ["**/mdns/**", "**/mdns.ts"],
+                    "message": "Nothing reachable from src/index.ts imports mdns/: the `.` entry must load without bonjour-service."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/mdns/**", "src/mdns.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "bonjour-service": "Reach mDNS through @cubicecho/discovery-core/mdns, which shares the process's one responder."
+                }
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "javascript": {
-    "formatter": { "quoteStyle": "single", "trailingCommas": "all", "semicolons": "always" }
+    "formatter": {
+      "quoteStyle": "single",
+      "trailingCommas": "all",
+      "semicolons": "always"
+    }
   },
-  "assist": { "enabled": true, "actions": { "source": { "organizeImports": "on" } } }
+  "assist": {
+    "enabled": true,
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  }
 }

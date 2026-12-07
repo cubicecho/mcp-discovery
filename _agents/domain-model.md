@@ -29,7 +29,7 @@ Advertisement (_mcp._tcp, one per Endpoint) ──→ Endpoint (watchEndpoints) 
   the servers that can be offered (`createServerFinder`).
 
 `core/` knows nothing of the others. `client/` builds on `core/`. `mdns/` builds on both, and
-nothing outside `mdns/` imports it.
+nothing outside `mdns/` imports it (linted in `biome.json`).
 
 ## Actors
 
@@ -125,6 +125,11 @@ a sync turns it off and another turns it back on.
 - **Server Tracker:** turns endpoints coming and going into LAN Servers coming and going,
   with no network of its own, so tests can drive it. Owner: `createServerTracker()`,
   `serverSource()`.
+- **Announced Record:** an endpoint's TXT Record with defaults filled in for what its options
+  leave out; the advertiser compares it to tell when an endpoint changed. Owner: `announcedRecord()`
+  in `src/mdns/advertise.ts`.
+- **HTTP vocabulary:** the methods a discovery sends and the statuses that make it fall back to
+  `initialize`. Owner: `HttpMethod`, `HttpStatus` in `src/core/vocabulary.ts`.
 - **discovery-core:** the shared package that holds everything here that is not about MCP:
   errors, bounded fetching, the mDNS responder and the entry tracker. Owner:
   `@cubicecho/discovery-core`.

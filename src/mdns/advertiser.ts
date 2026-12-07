@@ -8,8 +8,7 @@ import {
   createEndpointsAdvertiser,
   type EndpointsAdvertiserDeps,
 } from '@cubicecho/discovery-core/mdns';
-import { type AdvertiseOptions, advertise } from './advertise.ts';
-import { DEFAULT_ENDPOINT_PATH } from './txt-record.ts';
+import { type AdvertiseOptions, advertise, announcedRecord } from './advertise.ts';
 
 export type { Advertiser };
 
@@ -30,7 +29,8 @@ export interface AdvertiserDeps extends Omit<EndpointsAdvertiserDeps<AdvertiseOp
  * @returns The fields that go into the announcement, defaults filled in, as JSON.
  */
 function fingerprintOf(endpoint: AdvertiseOptions): string {
-  const { port, path = DEFAULT_ENDPOINT_PATH, tls = false, requiredHeaders = [], host = null } = endpoint;
+  const { path, tls, requiredHeaders } = announcedRecord(endpoint);
+  const { port, host = null } = endpoint;
   return JSON.stringify([port, path, tls, [...requiredHeaders].sort(), host]);
 }
 

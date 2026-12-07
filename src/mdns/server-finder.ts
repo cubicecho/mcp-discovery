@@ -67,8 +67,8 @@ interface RunningWatch {
  *
  * @remarks
  * Only ever offers: what a server says of itself is unauthenticated and anything on the LAN can advertise, so
- * adding a server is a person's decision. Calls run one after another, so a quick on-off-on never runs two watches. One that fails
- * (multicast is blocked) is logged and the host carries on; the next `sync` tries again.
+ * adding a server is a person's decision. Calls run one after another, so a quick on-off-on never runs two watches.
+ * One that fails (multicast is blocked) is logged and the host carries on; the next `sync` tries again.
  */
 export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
   const startWatch = deps.watch ?? ((handlers) => watchServers(handlers));
@@ -82,7 +82,7 @@ export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
     const hasOwnName = deps.ownInstanceNames().includes(server.endpoint.name);
     const isOnOwnPort = ownPort !== null && isOwnService(server.endpoint, ownPort);
     const isSelf = hasOwnName || isOnOwnPort;
-    const shouldDrop = isSelf || isOffered(server) === false;
+    const shouldDrop = isSelf || !isOffered(server);
     if (shouldDrop) {
       // A known server that changed may have stopped being one to offer.
       found.delete(server.key);
@@ -94,13 +94,13 @@ export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
 
   const handlersFor = ({ signal }: AbortController): ServerWatchHandlers => ({
     onUp: (server) => {
-      const isCurrent = signal.aborted === false;
+      const isCurrent = !signal.aborted;
       if (isCurrent) {
         serverUp(server);
       }
     },
     onDown: (server) => {
-      const isCurrent = signal.aborted === false;
+      const isCurrent = !signal.aborted;
       if (isCurrent) {
         found.delete(server.key);
       }
@@ -134,7 +134,7 @@ export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
   };
 
   const apply = async (): Promise<void> => {
-    const isUnwanted = deps.isWanted() === false;
+    const isUnwanted = !deps.isWanted();
     if (isUnwanted) {
       await stop();
       return;
