@@ -1,3 +1,10 @@
+# [0.11.0](https://github.com/cubicecho/mcp-discovery/compare/v0.10.1...v0.11.0) (2026-12-07)
+
+
+### Features
+
+* **mdns:** export DecodedTxt, the record parseTxtRecord takes ([c5bcdd0](https://github.com/cubicecho/mcp-discovery/commit/c5bcdd0f930f32e8557d0792067dd079dc1a3347))
+
 ## [0.10.1](https://github.com/cubicecho/mcp-discovery/compare/v0.10.0...v0.10.1) (2026-12-07)
 
 

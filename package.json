@@ -1,6 +1,6 @@
 {
   "name": "@cubicecho/mcp-discovery",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "Advertise and discover MCP servers: mDNS announces each endpoint, and server/discover says what it is.",
   "keywords": [
     "mcp",
