@@ -67,8 +67,8 @@ interface RunningWatch {
  *
  * @remarks
  * Only ever offers: what a server says of itself is unauthenticated and anything on the LAN can advertise, so
- * adding a server is a person's decision. Calls run one after another, so a quick on-off-on never runs two watches. One that fails
- * (multicast is blocked) is logged and the host carries on; the next `sync` tries again.
+ * adding a server is a person's decision. Calls run one after another, so a quick on-off-on never runs two watches.
+ * One that fails (multicast is blocked) is logged and the host carries on; the next `sync` tries again.
  */
 export function createServerFinder(deps: ServerFinderDeps): ServerFinder {
   const startWatch = deps.watch ?? ((handlers) => watchServers(handlers));
