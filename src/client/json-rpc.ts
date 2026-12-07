@@ -6,16 +6,26 @@
 import { type FetchOptions, type FetchSettings, fetchText, InvalidDocumentError } from '@cubicecho/discovery-core';
 import { z } from 'zod';
 import { MCP_ACCEPT, METHOD_HEADER } from '../core/consts.ts';
+import { HttpMethod } from '../core/vocabulary.ts';
 
 /** The id every call here uses: one call per request, so it never has to tell answers apart. */
 const CALL_ID = 1;
+
+/** The JSON-RPC version every message names. */
+const JSONRPC_VERSION = '2.0';
+
+/** The media type a call's body is sent as. */
+const JSON_MEDIA_TYPE = 'application/json';
+
+/** What starts a data line in a server-sent event. */
+const SSE_DATA_FIELD = 'data:';
 
 /** The media type of a server-sent event stream. */
 const EVENT_STREAM_MEDIA_TYPE = 'text/event-stream';
 
 /** What a JSON-RPC answer carries: a result, or an error. */
 const responseSchema = z.looseObject({
-  jsonrpc: z.literal('2.0'),
+  jsonrpc: z.literal(JSONRPC_VERSION),
   id: z.union([z.string(), z.number(), z.null()]),
   result: z.unknown().optional(),
   error: z.looseObject({ code: z.number(), message: z.string() }).optional(),
@@ -45,8 +55,8 @@ function eventData(text: string): string[] {
   return events.flatMap((event) => {
     const dataLines = event
       .split('\n')
-      .filter((line) => line.startsWith('data:'))
-      .map((line) => line.slice('data:'.length).trimStart());
+      .filter((line) => line.startsWith(SSE_DATA_FIELD))
+      .map((line) => line.slice(SSE_DATA_FIELD.length).trimStart());
     return dataLines.length > 0 ? [dataLines.join('\n')] : [];
   });
 }
@@ -115,9 +125,9 @@ export async function callMethod(
 ): Promise<CallAnswer> {
   const fetched = await fetchText(url, MCP_ACCEPT, overrides, {
     ...options,
-    method: 'POST',
-    headers: { ...options.headers, 'Content-Type': 'application/json', [METHOD_HEADER]: method },
-    body: JSON.stringify({ jsonrpc: '2.0', id: CALL_ID, method, params }),
+    method: HttpMethod.Post,
+    headers: { ...options.headers, 'Content-Type': JSON_MEDIA_TYPE, [METHOD_HEADER]: method },
+    body: JSON.stringify({ jsonrpc: JSONRPC_VERSION, id: CALL_ID, method, params }),
   });
   const answer = readAnswer(url, fetched.text, fetched.mediaType === EVENT_STREAM_MEDIA_TYPE);
   return { result: answer.result, error: answer.error ?? null, headers: fetched.headers };

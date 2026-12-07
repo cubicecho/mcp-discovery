@@ -15,9 +15,6 @@ import { z } from 'zod';
 import {
   CLIENT_NAME,
   DISCOVER_PROTOCOL_VERSION,
-  HTTP_BAD_REQUEST,
-  HTTP_METHOD_NOT_ALLOWED,
-  HTTP_NOT_FOUND,
   INITIALIZE_PROTOCOL_VERSION,
   MCP_ACCEPT,
   META_CLIENT_CAPABILITIES,
@@ -27,10 +24,12 @@ import {
   PROTOCOL_VERSION_HEADER,
   SESSION_ID_HEADER,
 } from '../core/consts.ts';
+import { HttpMethod, HttpStatus } from '../core/vocabulary.ts';
 import { callMethod } from './json-rpc.ts';
 
 /** How a server was asked what it is. */
 export const DiscoveryMethod = { Discover: 'server/discover', Initialize: 'initialize' } as const;
+/** One of the ways a server was asked what it is. */
 export type DiscoveryMethod = (typeof DiscoveryMethod)[keyof typeof DiscoveryMethod];
 
 /** The version this package gives as its own in `clientInfo`; servers only log it. */
@@ -40,7 +39,11 @@ const CLIENT_VERSION = '1';
  * HTTP statuses that mean the endpoint doesn't take `server/discover` as sent, so `initialize` is tried: a
  * stateful older server answers 400 to a request without a session, and some answer 404 or 405.
  */
-const FALLBACK_STATUSES: ReadonlySet<number> = new Set([HTTP_BAD_REQUEST, HTTP_NOT_FOUND, HTTP_METHOD_NOT_ALLOWED]);
+const FALLBACK_STATUSES: ReadonlySet<number> = new Set([
+  HttpStatus.BadRequest,
+  HttpStatus.NotFound,
+  HttpStatus.MethodNotAllowed,
+]);
 
 /** How a server names itself. */
 export const implementationSchema = z.looseObject({
@@ -182,7 +185,7 @@ async function endSession(
     [PROTOCOL_VERSION_HEADER]: protocolVersion,
   };
   try {
-    await fetchText(url, MCP_ACCEPT, overrides, { ...options, method: 'DELETE', headers });
+    await fetchText(url, MCP_ACCEPT, overrides, { ...options, method: HttpMethod.Delete, headers });
   } catch {
     // Ending the session is a courtesy; the discovery already succeeded.
   }
